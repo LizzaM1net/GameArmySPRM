@@ -35,7 +35,7 @@ namespace CockroachGame.TUI
 
         public UIAction Update()
         {
-            int selectedIndex = 0;
+            int selectedIndex = ActiveSelector?.DefaultPosition??0;
             while (true)
             {
                 ActiveSelector?.Draw(selectedIndex);
@@ -87,9 +87,9 @@ namespace CockroachGame.TUI
             CurrentScreen = NewGame;
         }
 
-        public void ShowFightScreen(List<Unit> armyA, List<Unit> armyB)
+        public void ShowFightScreen(StepByStepBattleEngine engine)
         {
-            Fight = new FightScreen(armyA, armyB, ColorTheme);
+            Fight = new FightScreen(engine, ColorTheme);
             CurrentScreen = Fight;
         }
 

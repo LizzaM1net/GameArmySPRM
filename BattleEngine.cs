@@ -1,4 +1,5 @@
 ﻿using System;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace CockroachGame
 {
@@ -20,7 +21,7 @@ namespace CockroachGame
         private readonly Queue<PendingStep> _queue = new();
 
         public readonly BattleLog Log = new();
-        public int TurnNumber { get; private set; } = 1;
+        public int TurnNumber { get; set; } = 1;
 
         // True once both armies have been cleaned up and one is empty
         public bool IsBattleOver => ArmyA.Count == 0 || ArmyB.Count == 0;

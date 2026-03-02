@@ -4,7 +4,7 @@ namespace CockroachGame
     public interface IArmyBuilder
     {
         string DisplayName { get; }
-        bool IsImplemented { get; }
+        int MaxPrice { get; set; }
 
         List<Unit> Build();
     }
@@ -14,14 +14,38 @@ namespace CockroachGame
         private static readonly Random _rng = new();
 
         public string DisplayName => "Create random";
-        public bool IsImplemented => true;
+        public int MaxPrice { get; set; }
 
+        public RandomArmyBuilder(int maxPrice)
+        {
+            MaxPrice = maxPrice;
+        }
         public List<Unit> Build()
         {
-            int count = _rng.Next(2, 5);
             var army = new List<Unit>();
-            for (int i = 0; i < count; i++)
-                army.Add(_rng.Next(2) == 0 ? (Unit)new Warrior() : new Archer());
+            int remainingPrice = MaxPrice;
+
+            // Randomly try to add units while we have budget
+            while (remainingPrice > 0)
+            {
+                Unit unit;
+                if (_rng.Next(2) == 0)
+                    unit = new Warrior();
+                else
+                    unit = new Archer();
+
+                if (unit.Price <= remainingPrice)
+                {
+                    army.Add(unit);
+                    remainingPrice -= unit.Price;
+                }
+                else
+                {
+                    // No more units can fit within remaining budget
+                    break;
+                }
+            }
+
             return army;
         }
     }
@@ -31,11 +55,23 @@ namespace CockroachGame
         private readonly List<Unit> _selected = new();
 
         public string DisplayName => "Create manually";
-        public bool IsImplemented => true;
+        public int MaxPrice { get; set; }
+        public int CurrentPrice => _selected.Sum(u => u.Price);
 
-        public void Add(Unit unit)
+        public ManualArmyBuilder(int maxPrice)
         {
-            _selected.Add(unit);
+            MaxPrice = maxPrice;
+        }
+
+        public bool Add(Unit unit)
+        {
+            if (CurrentPrice + unit.Price <= MaxPrice)
+            {
+                _selected.Add(unit);
+                return true;
+            }
+
+            return false;
         }
 
         public List<Unit> Build()

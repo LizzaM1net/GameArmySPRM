@@ -23,9 +23,10 @@ namespace CockroachGame
     {
         public abstract string Name { get; }
         public abstract int MaxHP { get; }
-        public int HP { get; protected set; }
+        public int HP { get; set; }
         public abstract int Attack { get; }
         public abstract int Defence { get; }
+        public abstract int Price { get; }
 
         public bool IsAlive => HP > 0;
 
@@ -59,14 +60,18 @@ namespace CockroachGame
         public override int MaxHP => 120;
         public override int Attack => 25;
         public override int Defence => 10;
+        public override int Price => 100;
     }
 
     public class Archer : Unit, ISpecialAbility
     {
         public override string Name => "Archer";
-        public override int MaxHP => 80;
-        public override int Attack => 30;
+        public override int MaxHP => 40;
+        public override int Attack => 10;
         public override int Defence => 5;
+        public override int Price => 120;
+
+        public int AirAttack => 30;
 
         public bool CanUseAbility(UnitContext context) =>
             context.Self.IsAlive
@@ -84,7 +89,7 @@ namespace CockroachGame
             if (targetIndex >= context.Enemies.Count) return;
 
             var target = context.Enemies[targetIndex];
-            int damage = context.Self.KickUnit(target);
+            int damage = target.ReceiveDamage(AirAttack);
 
             context.Log.AddEvent(new BattleEvent
             {

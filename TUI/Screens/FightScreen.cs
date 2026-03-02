@@ -35,10 +35,12 @@ namespace CockroachGame.TUI.Screens
 
         // ── Construction ───────────────────────────────────────────────────────
 
-        public FightScreen(List<Unit> armyA, List<Unit> armyB, IColorTheme theme)
+        public FightScreen(StepByStepBattleEngine engine, IColorTheme theme)
         {
+            List<Unit> armyA = engine.ArmyA;
+            List<Unit> armyB = engine.ArmyB;
             _theme = theme;
-            BattleEngine = new StepByStepBattleEngine(armyA, armyB);
+            BattleEngine = engine;
             foreach (var u in armyA) _rowsA.Add(new UnitRow(u));
             foreach (var u in armyB) _rowsB.Add(new UnitRow(u));
 
@@ -116,6 +118,35 @@ namespace CockroachGame.TUI.Screens
         {
             _statusText = $"Turn {t}";
             DrawStatusBar();
+        }
+
+        // -- Menu
+
+        public NamedSelector MenuSelector;
+        private Frame _selectorFrame;
+        public void OpenMenu()
+        {
+            var unitEntries = new NamedAction[]
+            {
+                new SaveGameAction(),
+                new DoneAction(),
+            };
+            MenuSelector = new NamedSelector(unitEntries);
+
+            var y = (Height - MenuSelector.Height) / 2;
+            var x = (Width - MenuSelector.Width) / 2;
+
+            _selectorFrame = new Frame(MenuSelector.Width + 4, MenuSelector.Height + 2, x - 2, y - 1);
+            MenuSelector.SetPosition(x, y);
+
+            _selectorFrame.Draw();
+            MenuSelector.Draw();
+        }
+        public void HideMenu()
+        {
+            _selectorFrame.Blank();
+            MenuSelector.Blank();
+            Draw();
         }
 
         // ── Screen overrides ───────────────────────────────────────────────────

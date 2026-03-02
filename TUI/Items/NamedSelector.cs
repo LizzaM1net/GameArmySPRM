@@ -19,6 +19,8 @@ namespace CockroachGame.TUI.Items
         public int Length => _model.Length;
         public UIAction this[int index] => _model[index];
 
+        public int DefaultPosition { get; set; }
+
         public NamedSelector(NamedAction[] model)
         {
             Model = model;

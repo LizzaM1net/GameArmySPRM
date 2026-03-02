@@ -8,8 +8,8 @@ namespace CockroachGame.TUI.Screens
     {
         private static readonly IArmyBuilder[] Builders =
         {
-            new RandomArmyBuilder(),
-            new ManualArmyBuilder(),
+            new RandomArmyBuilder(500),
+            new ManualArmyBuilder(500),
         };
 
         // Public selectors so UserInterface.Select() can activate them
@@ -42,6 +42,7 @@ namespace CockroachGame.TUI.Screens
         private ManualArmyBuilder? _activeManualBuilder;
         private NamedSelector? _manualUnitSelector;
         private TextView? _manualSelectedView;
+        private TextView? _manualProgressBar;
 
         public NewGameScreen()
         {
@@ -96,7 +97,7 @@ namespace CockroachGame.TUI.Screens
                 _rightStatus = BuildStatusView(summary);
                 _rightStatus.SetPosition(PanelRight + 2, TopY + 5);
                 _rightStatus.Draw();
-                ActiveSide = -1;  // done
+                ActiveSide = -1;
             }
         }
 
@@ -119,9 +120,6 @@ namespace CockroachGame.TUI.Screens
 
             _manualSelectedView = new TextView(new[] { "[ empty ]" });
 
-            _manualSelectedView.SetPosition(baseX + 2, TopY + 2);
-            _manualUnitSelector.SetPosition(baseX + 2, TopY + 6);
-
             if (ActiveSide == 0)
             {
                 LeftSelector.Blank();
@@ -134,12 +132,28 @@ namespace CockroachGame.TUI.Screens
                 _rightHeader.Blank();
                 _rightStatus.Blank();
             }
+
+            _manualSelectedView.SetPosition(baseX + 2, TopY + 2);
+            _manualUnitSelector.SetPosition(baseX + 2, TopY + _manualSelectedView.Height + 4);
+
+            _manualProgressBar = new TextView(new[] { BuildProgressBar(_activeManualBuilder.CurrentPrice, _activeManualBuilder.MaxPrice) });
+            _manualProgressBar.SetPosition(baseX + 2, TopY + _manualSelectedView.Height + _manualUnitSelector.Height + 6);
+            _manualProgressBar.Draw();
+
             _manualSelectedView?.Draw();
             _manualUnitSelector?.Draw();
+            _manualProgressBar?.Draw();
         }
 
         public void AddUnit(Unit unit)
         {
+            if (unit is Warrior)
+            {
+                _manualUnitSelector!.DefaultPosition = 0;
+            } else if (unit is Archer)
+            {
+                _manualUnitSelector!.DefaultPosition = 1;
+            }
             _activeManualBuilder!.Add(unit);
             UpdateManualSelectedView();
         }
@@ -147,6 +161,10 @@ namespace CockroachGame.TUI.Screens
         public void FinishManualMode()
         {
             _manualMode = false;
+
+            _manualSelectedView?.Blank();
+            _manualUnitSelector?.Blank();
+            _manualProgressBar?.Blank();
 
             var army = _activeManualBuilder!.Build();
             ConfirmArmy(ActiveSide, army);
@@ -163,8 +181,6 @@ namespace CockroachGame.TUI.Screens
                 _rightHeader.Draw();
                 _rightStatus.Draw();
             }
-            _manualSelectedView?.Blank();
-            _manualUnitSelector?.Blank();
         }
 
         private void UpdateManualSelectedView()
@@ -177,17 +193,58 @@ namespace CockroachGame.TUI.Screens
             }
             else
             {
-                var lines = army
-                    .GroupBy(u => u.Name)
-                    .Select(g => $"{g.Count()}x {g.Key}")
-                    .ToArray();
+                var lines = new List<string>();
 
-                _manualSelectedView = new TextView(lines);
+                string? currentName = null;
+                int count = 0;
+
+                foreach (var unit in army)
+                {
+                    if (currentName == null)
+                    {
+                        currentName = unit.Name;
+                        count = 1;
+                    }
+                    else if (unit.Name == currentName)
+                    {
+                        count++;
+                    }
+                    else
+                    {
+                        lines.Add($"{count}x {currentName}");
+                        currentName = unit.Name;
+                        count = 1;
+                    }
+                }
+
+                // flush last group
+                if (currentName != null)
+                    lines.Add($"{count}x {currentName}");
+
+                _manualSelectedView = new TextView(lines.ToArray());
             }
 
             int baseX = ActiveSide == 0 ? PanelLeft : PanelRight;
+
             _manualSelectedView.SetPosition(baseX + 2, TopY + 2);
             _manualSelectedView.Draw();
+            _manualUnitSelector!.Blank();
+            _manualUnitSelector.SetPosition(baseX + 2, TopY + _manualSelectedView.Height + 4);
+            _manualUnitSelector.Draw();
+            _manualProgressBar?.Blank();
+            _manualProgressBar = new TextView(new[] { BuildProgressBar(_activeManualBuilder.CurrentPrice, _activeManualBuilder.MaxPrice) });
+            _manualProgressBar.SetPosition(baseX + 2, TopY + _manualSelectedView.Height + _manualUnitSelector.Height + 6);
+            _manualProgressBar.Draw();
+        }
+
+        private static string BuildProgressBar(int current, int max)
+        {
+            int totalBlocks = 20;
+            int filled = (int)Math.Round((double)current / max * totalBlocks);
+            filled = Math.Min(filled, totalBlocks);
+
+            string bar = "[" + new string('█', filled) + new string('-', totalBlocks - filled) + $"] {current} / {max}";
+            return bar;
         }
 
         // ── Screen overrides ──────────────────────────────
@@ -199,6 +256,7 @@ namespace CockroachGame.TUI.Screens
             {
                 _manualSelectedView?.Draw();
                 _manualUnitSelector?.Draw();
+                _manualProgressBar?.Draw();
             }
             else
             {

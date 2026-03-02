@@ -107,6 +107,11 @@ namespace CockroachGame
                     case EscapeAction when ui.CurrentScreen == ui.Menu:
                         return;
 
+                    case EscapeAction when ui.Fight != null:
+                        ui.Fight.OpenMenu();
+                        ui.Select(ui.Fight.MenuSelector);
+                        break;
+
                     // ── Army creation ──────────────────────
                     case ArmyBuildAction action when ui.NewGame != null:
                         HandleArmyBuild(action, ui);
@@ -123,6 +128,26 @@ namespace CockroachGame
                     case SkipToEndAction when ui.Fight != null:
                         HandleSkipToEnd(ui.Fight.BattleEngine!, ui.Fight);
                         EndFight(ui, ui.Fight.BattleEngine);
+                        break;
+
+                    case SaveGameAction when ui.Fight != null:
+                        GameStateSerializer.Save(ui.Fight.BattleEngine);
+                        ui.Fight.HideMenu();
+                        break;
+
+                    case LoadGameAction when ui.CurrentScreen == ui.Menu:
+                        ui.Menu!.Selector.Blank();
+                        ui.Menu!.Selector.Model = GameStateSerializer.GetLoadActions();
+                        ui.Select(ui.Menu!.Selector);
+                        break;
+
+                    case LoadSaveAction a:
+                        StepByStepBattleEngine engine = GameStateSerializer.Load(a.Path);
+                        ui.ShowFightScreen(engine);
+                        break;
+
+                    case DoneAction when ui.Fight != null:
+                        ui.Fight.HideMenu();
                         break;
 
                     case WarriorUnitAction when ui.NewGame != null:
@@ -153,13 +178,6 @@ namespace CockroachGame
         {
             var screen = ui.NewGame!;
 
-            if (!action.Builder.IsImplemented)
-            {
-                UserInterface.PrintStatus($"'{action.Builder.DisplayName}' is not available yet.");
-                ui.Select(screen.ActiveSelector);
-                return;
-            }
-
             if (action.Builder is ManualArmyBuilder manual)
             {
                 screen.StartManualMode(manual);
@@ -180,7 +198,8 @@ namespace CockroachGame
 
         static void StartFight(List<Unit> armyA, List<Unit> armyB, UserInterface ui)
         {
-            ui.ShowFightScreen(armyA, armyB);
+            StepByStepBattleEngine engine = new(armyA, armyB);
+            ui.ShowFightScreen(engine);
             var screen = ui.Fight!;
 
             screen.DrawChrome();

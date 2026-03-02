@@ -28,8 +28,8 @@ namespace CockroachGame.TUI.Screens
             NamedAction[] entries =
             {
                 new NewGameAction(),
+                new LoadGameAction(),
                 new ExitAction()
-                // LoadGameAction — можешь добавить потом
             };
 
             Selector = new(entries);
