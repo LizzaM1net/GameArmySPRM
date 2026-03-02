@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net7.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Screen.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="TUI\Screens\" />
+    <None Remove="TUI\Items\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="TUI\Screens\" />
+    <Folder Include="TUI\Items\" />
+  </ItemGroup>
+</Project>

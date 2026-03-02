@@ -1,0 +1,241 @@
+﻿using System;
+using CockroachGame.TUI.Items;
+
+namespace CockroachGame.TUI.Screens
+{
+    internal class FightScreen : Screen
+    {
+        private readonly IColorTheme _theme;
+
+        // ── Display unit wrapper ───────────────────────────────────────────────
+        // Holds a reference to the live Unit so HP is always current.
+        // Dead = unit.IsAlive == false. Removed from list on cleanup.
+        private class UnitRow
+        {
+            public Unit Unit { get; }
+            public UnitRow(Unit u) => Unit = u;
+        }
+
+        private readonly List<UnitRow> _rowsA = new();
+        private readonly List<UnitRow> _rowsB = new();
+
+        private int _highlightSide = -1;
+        private int _highlightIndex = -1;
+        private string _statusText = string.Empty;
+
+        // ── Layout ─────────────────────────────────────────────────────────────
+        private int HalfWidth => Width / 2;
+        private const int UnitsStartY = 5;
+        private int UnitsEndY => Height - 5;   // rows reserved at bottom
+
+        public StepByStepBattleEngine BattleEngine;
+
+
+        private readonly TextView _hint;
+
+        // ── Construction ───────────────────────────────────────────────────────
+
+        public FightScreen(List<Unit> armyA, List<Unit> armyB, IColorTheme theme)
+        {
+            _theme = theme;
+            BattleEngine = new StepByStepBattleEngine(armyA, armyB);
+            foreach (var u in armyA) _rowsA.Add(new UnitRow(u));
+            foreach (var u in armyB) _rowsB.Add(new UnitRow(u));
+
+            _hint = new(new[] { "Space attack   Enter finish" });
+            _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
+        }
+
+        // ── Public API used by Program.cs ──────────────────────────────────────
+
+        /// <summary>Mark a unit as the one about to attack (shows ">").</summary>
+        public void HighlightNextAttacker(int side, int index)
+        {
+            int prevSide = _highlightSide;
+            int prevIndex = _highlightIndex;
+
+            _highlightSide = side;
+            _highlightIndex = index;
+
+            // Redraw old cell first to remove stale ">"
+            if (prevSide >= 0)
+                DrawUnitRow(prevSide, prevIndex);
+
+            DrawUnitRow(side, index);
+        }
+
+        /// <summary>Remove ">" without setting a new one.</summary>
+        public void ClearHighlight()
+        {
+            if (_highlightSide < 0) return;
+            int s = _highlightSide, i = _highlightIndex;
+            _highlightSide = -1;
+            _highlightIndex = -1;
+            DrawUnitRow(s, i);
+        }
+
+        /// <summary>
+        /// Redraws all unit rows — call after executing any step so HP
+        /// values and strikethroughs (for freshly-dead units) update.
+        /// </summary>
+        public void RefreshAllUnits()
+        {
+            for (int i = 0; i < _rowsA.Count; i++) DrawUnitRow(0, i);
+            for (int i = 0; i < _rowsB.Count; i++) DrawUnitRow(1, i);
+        }
+
+        /// <summary>
+        /// Remove dead units from display rows after FinalizeTurn().
+        /// Clears the whole units area and redraws remaining units cleanly.
+        /// </summary>
+        public void RemoveDeadUnits()
+        {
+            _rowsA.RemoveAll(r => !r.Unit.IsAlive);
+            _rowsB.RemoveAll(r => !r.Unit.IsAlive);
+            _highlightSide = -1;
+            _highlightIndex = -1;
+            RedrawUnitsArea();
+        }
+
+        /// <summary>Update the status bar after a step.</summary>
+        public void SetLastEvent(BattleEvent? evt, int turnNumber)
+        {
+            if (evt == null)
+            {
+                _statusText = $"Turn {turnNumber}";
+            }
+            else
+            {
+                string kill = evt.IsKill ? "  ☠  KILL" : "";
+                _statusText = $"Turn {turnNumber}   {evt.Attacker} → {evt.Target}   -{evt.Damage} HP{kill}";
+            }
+            DrawStatusBar();
+        }
+
+        public void SetTurnNumber(int t)
+        {
+            _statusText = $"Turn {t}";
+            DrawStatusBar();
+        }
+
+        // ── Screen overrides ───────────────────────────────────────────────────
+
+        public override void Draw()
+        {
+            DrawChrome();
+            RedrawUnitsArea();
+            DrawStatusBar();
+            _hint.Draw();
+        }
+
+        public override void Blank()
+        {
+            for (int y = 0; y < Height - 1; y++)
+            {
+                Console.SetCursorPosition(0, y);
+                Console.Write(new string(' ', Width - 1));
+            }
+            _hint.Blank();
+        }
+
+        // ── Private drawing helpers ────────────────────────────────────────────
+
+        /// Draw static chrome: headers, separator line, vertical divider.
+        internal void DrawChrome()
+        {
+            // Headers
+            Console.SetCursorPosition(2, 2);
+            Console.Write($"{_theme.BoldFormat}⚔  ARMY A{_theme.ResetColor}");
+
+            Console.SetCursorPosition(HalfWidth + 2, 2);
+            Console.Write($"{_theme.BoldFormat}ARMY B  ⚔{_theme.ResetColor}");
+
+            // Horizontal separator (row 3)
+            Console.SetCursorPosition(0, 3);
+            Console.Write(new string('─', HalfWidth));
+            Console.Write('┼');
+            Console.Write(new string('─', Width - HalfWidth - 2));
+
+            // Vertical divider across unit rows
+            for (int y = 2; y < UnitsEndY; y++)
+            {
+                Console.SetCursorPosition(HalfWidth, y);
+                Console.Write("│");
+            }
+
+            // Bottom separator above status
+            Console.SetCursorPosition(0, UnitsEndY);
+            Console.Write(new string('─', Width - 1));
+        }
+
+        /// Clear and redraw just the unit rows (keeps chrome intact).
+        private void RedrawUnitsArea()
+        {
+            for (int y = UnitsStartY; y < UnitsEndY; y++)
+            {
+                // Clear left column
+                Console.SetCursorPosition(0, y);
+                Console.Write(new string(' ', HalfWidth));
+                // Restore divider
+                Console.SetCursorPosition(HalfWidth, y);
+                Console.Write("│");
+                // Clear right column
+                Console.SetCursorPosition(HalfWidth + 1, y);
+                Console.Write(new string(' ', Width - HalfWidth - 2));
+            }
+
+            for (int i = 0; i < _rowsA.Count; i++) DrawUnitRow(0, i);
+            for (int i = 0; i < _rowsB.Count; i++) DrawUnitRow(1, i);
+        }
+
+        private void DrawUnitRow(int side, int index)
+        {
+            var rows = side == 0 ? _rowsA : _rowsB;
+            if (index >= rows.Count) return;
+
+            int y = UnitsStartY + index;
+            if (y >= UnitsEndY) return;
+
+            // Left col starts at 2, right col starts at HalfWidth + 2
+            int x = side == 0 ? 2 : HalfWidth + 2;
+            int colWidth = HalfWidth - 4;   // usable width per column
+
+            Console.SetCursorPosition(x, y);
+            Console.Write(new string(' ', colWidth));   // clear cell
+            Console.SetCursorPosition(x, y);
+
+            var row = rows[index];
+            var unit = row.Unit;
+            bool highlighted = (_highlightSide == side && _highlightIndex == index);
+            bool dead = !unit.IsAlive;
+
+            // HP indicator: right-sized bar placeholder then numbers
+            string marker = highlighted ? "> " : "  ";
+            string name = unit.Name.PadRight(10);
+            string hp = $"{unit.HP,3}/{unit.MaxHP}";
+
+            if (dead)
+            {
+                // Dim + strikethrough — unit about to be cleaned up
+                Console.Write($"  {_theme.DimFormat}{_theme.StrikethroughFormat}{name}  {hp}{_theme.ResetColor}");
+            }
+            else if (highlighted)
+            {
+                Console.Write($"{_theme.BoldFormat}{marker}{name}  {hp}{_theme.ResetColor}");
+            }
+            else
+            {
+                Console.Write($"{marker}{name}  {hp}");
+            }
+        }
+
+        private void DrawStatusBar()
+        {
+            int y = UnitsEndY + 1;
+            Console.SetCursorPosition(0, y);
+            Console.Write(new string(' ', Width - 1));
+            Console.SetCursorPosition(2, y);
+            Console.Write($"{_theme.DimFormat}{_statusText}{_theme.ResetColor}");
+        }
+    }
+}
