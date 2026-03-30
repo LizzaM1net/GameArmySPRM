@@ -117,9 +117,30 @@ namespace CockroachGame
             {
                 if (unit is ISpecialAbility ability)
                 {
-                    int prevCount = Log.Events.Count;
+                    int prevEvents = Log.Events.Count;
+                    int oldArmyCount = army.Count;
+
                     ability.UseAbility(MakeContext(unit, army, enemies, step.Index));
-                    return Log.Events.Count > prevCount ? Log.Events.Last() : null;
+
+                    int delta = army.Count - oldArmyCount;
+                    if (delta != 0)
+                    {
+                        // Wizard вставляет клона ПЕРЕД собой => insertionIndex = step.Index
+                        int insertionIndex = step.Index;
+
+                        var rest = _queue.ToArray();
+                        _queue.Clear();
+
+                        foreach (var s in rest)
+                        {
+                            if (s.Side == step.Side && s.Index >= insertionIndex)
+                                s.Index += delta;
+
+                            _queue.Enqueue(s);
+                        }
+                    }
+
+                    return Log.Events.Count > prevEvents ? Log.Events.Last() : null;
                 }
             }
 
