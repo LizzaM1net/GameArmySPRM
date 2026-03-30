@@ -1,4 +1,5 @@
 ﻿using System;
+using static CockroachGame.Archer;
 namespace CockroachGame
 {
     public interface IArmyBuilder
@@ -29,10 +30,10 @@ namespace CockroachGame
             while (remainingPrice > 0)
             {
                 Unit unit;
-                if (_rng.Next(2) == 0)
-                    unit = new Warrior();
-                else
-                    unit = new Archer();
+                int pick = _rng.Next(3);
+                if (pick == 0) unit = new Warrior();
+                else if (pick == 1) unit = new Archer();
+                else unit = new Wizard();
 
                 if (unit.Price <= remainingPrice)
                 {

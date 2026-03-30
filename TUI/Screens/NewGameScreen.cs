@@ -1,6 +1,7 @@
-﻿using System;
-using CockroachGame.TUI;
+﻿using CockroachGame.TUI;
 using CockroachGame.TUI.Items;
+using System;
+using static CockroachGame.Archer;
 
 namespace CockroachGame.TUI.Screens
 {
@@ -110,6 +111,7 @@ namespace CockroachGame.TUI.Screens
             var unitEntries = new NamedAction[]
             {
                 new WarriorUnitAction(),
+                new WizardUnitAction(),
                 new ArcherUnitAction(),
                 new DoneAction(),
             };
@@ -147,13 +149,13 @@ namespace CockroachGame.TUI.Screens
 
         public void AddUnit(Unit unit)
         {
-            if (unit is Warrior)
+            if (_manualUnitSelector != null)
             {
-                _manualUnitSelector!.DefaultPosition = 0;
-            } else if (unit is Archer)
-            {
-                _manualUnitSelector!.DefaultPosition = 1;
+                if (unit is Warrior) _manualUnitSelector.DefaultPosition = 0;
+                else if (unit is Archer) _manualUnitSelector.DefaultPosition = 1;
+                else if (unit is Wizard) _manualUnitSelector.DefaultPosition = 2;
             }
+
             _activeManualBuilder!.Add(unit);
             UpdateManualSelectedView();
         }

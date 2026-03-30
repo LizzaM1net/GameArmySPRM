@@ -1,12 +1,12 @@
-﻿using System;
+﻿using CockroachGame.TUI;
+using CockroachGame.TUI.Screens;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-
-using CockroachGame.TUI;
-using CockroachGame.TUI.Screens;
+using static CockroachGame.Archer;
 
 namespace CockroachGame
 {
@@ -162,6 +162,10 @@ namespace CockroachGame
 
                     case DoneAction when ui.NewGame != null:
                         ui.NewGame.FinishManualMode();
+                        ui.Select(ui.NewGame.ActiveSelector);
+                        break;
+                    case WizardUnitAction when ui.NewGame != null:
+                        ui.NewGame.AddUnit(new Wizard());
                         ui.Select(ui.NewGame.ActiveSelector);
                         break;
 
