@@ -164,6 +164,7 @@ namespace CockroachGame
                         ui.NewGame.FinishManualMode();
                         ui.Select(ui.NewGame.ActiveSelector);
                         break;
+
                     case WizardUnitAction when ui.NewGame != null:
                         ui.NewGame.AddUnit(new Wizard());
                         ui.Select(ui.NewGame.ActiveSelector);

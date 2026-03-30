@@ -27,7 +27,7 @@ namespace CockroachGame.TUI.Screens
 
             NamedAction[] entries =
             {
-                new NewGameNewGameAction(),
+                new NewGameAction(),
                 new LoadGameAction(),
                 new ExitAction()
             };

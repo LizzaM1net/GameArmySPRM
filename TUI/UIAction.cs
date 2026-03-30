@@ -93,6 +93,10 @@ namespace CockroachGame.TUI
     {
         public override string Name => "Wizard";
     }
+    internal class HealerUnitAction : NamedAction
+    {
+        public override string Name => "Healer";
+    }
     internal class DoneAction : NamedAction
     {
         public override string Name => "Done";

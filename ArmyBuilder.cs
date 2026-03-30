@@ -30,10 +30,12 @@ namespace CockroachGame
             while (remainingPrice > 0)
             {
                 Unit unit;
-                int pick = _rng.Next(3);
+                int pick = _rng.Next(4);
+
                 if (pick == 0) unit = new Warrior();
                 else if (pick == 1) unit = new Archer();
-                else unit = new Wizard();
+                else if (pick == 2) unit = new Wizard();
+                else unit = new Healer();
 
                 if (unit.Price <= remainingPrice)
                 {
