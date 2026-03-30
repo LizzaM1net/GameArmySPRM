@@ -108,9 +108,14 @@ namespace CockroachGame.TUI.Screens
             }
             else
             {
-                string kill = evt.IsKill ? "  ☠  KILL" : "";
-                _statusText = $"Turn {turnNumber}   {evt.Attacker} → {evt.Target}   -{evt.Damage} HP{kill}";
+                string kill = evt.IsKill ? " ☠ KILL" : "";
+                string hpText = evt.Damage >= 0
+                    ? $"-{evt.Damage} HP"
+                    : $"+{Math.Abs(evt.Damage)} HP";
+
+                _statusText = $"Turn {turnNumber} {evt.Attacker} → {evt.Target} {hpText}{kill}";
             }
+
             DrawStatusBar();
         }
 

@@ -112,6 +112,7 @@ namespace CockroachGame.TUI.Screens
             {
                 new WarriorUnitAction(),
                 new WizardUnitAction(),
+                new HealerUnitAction(),
                 new ArcherUnitAction(),
                 new DoneAction(),
             };
@@ -154,6 +155,7 @@ namespace CockroachGame.TUI.Screens
                 if (unit is Warrior) _manualUnitSelector.DefaultPosition = 0;
                 else if (unit is Archer) _manualUnitSelector.DefaultPosition = 1;
                 else if (unit is Wizard) _manualUnitSelector.DefaultPosition = 2;
+                else if (unit is Healer) _manualUnitSelector.DefaultPosition = 3;
             }
 
             _activeManualBuilder!.Add(unit);
