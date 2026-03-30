@@ -150,29 +150,17 @@ namespace CockroachGame
                         ui.Fight.HideMenu();
                         break;
 
-                    case WarriorUnitAction when ui.NewGame != null:
-                        ui.NewGame.AddUnit(new Warrior());
-                        ui.Select(ui.NewGame.ActiveSelector);
-                        break;
-
-                    case ArcherUnitAction when ui.NewGame != null:
-                        ui.NewGame.AddUnit(new Archer());
+                    case NewUnitAction a when ui.NewGame != null:
+                        ui.NewGame.AddUnit(a.Type.Create());
                         ui.Select(ui.NewGame.ActiveSelector);
                         break;
 
                     case DoneAction when ui.NewGame != null:
                         ui.NewGame.FinishManualMode();
-                        ui.Select(ui.NewGame.ActiveSelector);
-                        break;
-
-                    case HealerUnitAction when ui.NewGame != null:
-                        ui.NewGame.AddUnit(new Healer());
-                        ui.Select(ui.NewGame.ActiveSelector);
-                        break;
-
-                    case WizardUnitAction when ui.NewGame != null:
-                        ui.NewGame.AddUnit(new Wizard());
-                        ui.Select(ui.NewGame.ActiveSelector);
+                        if (ui.NewGame.BothArmiesReady)
+                            StartFight(ui.NewGame.ArmyA!, ui.NewGame.ArmyB!, ui);
+                        else
+                            ui.Select(ui.NewGame.ActiveSelector);
                         break;
 
                     // ── Fallback ───────────────────────────

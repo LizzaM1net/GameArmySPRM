@@ -157,7 +157,6 @@ namespace CockroachGame
                 BuildTurnQueue();
         }
 
-        /// <summary>Run the entire battle to completion instantly.</summary>
         public void RunToEnd()
         {
             while (!IsBattleOver)

@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
+using System.Reflection;
 
 namespace CockroachGame
 {
@@ -25,14 +25,27 @@ namespace CockroachGame
         public BattleLog Log { get; init; }
     }
 
+    [AttributeUsage(AttributeTargets.Class)]
+    public class UnitInfoAttribute : Attribute
+    {
+        public string Name { get; }
+        public int Price { get; }
+
+        public UnitInfoAttribute(string name, int price)
+        {
+            Name = name;
+            Price = price;
+        }
+    }
+
     public abstract class Unit
     {
-        public abstract string Name { get; }
+        public string Name => GetType().GetCustomAttribute<UnitInfoAttribute>()!.Name;
+        public int Price => GetType().GetCustomAttribute<UnitInfoAttribute>()!.Price;
         public abstract int MaxHP { get; }
         public int HP { get; set; }
         public abstract int Attack { get; }
         public abstract int Defence { get; }
-        public abstract int Price { get; }
 
         public bool IsAlive => HP > 0;
 
@@ -66,24 +79,20 @@ namespace CockroachGame
         }
     }
 
-    // Лёгкая пехота / дамагер — можно и клонировать, и лечить
+    [UnitInfo("Warrior", 100)]
     public class Warrior : Unit, ICanBeCloned, ICanBeHealed
     {
-        public override string Name => "Warrior";
         public override int MaxHP => 120;
         public override int Attack => 25;
         public override int Defence => 10;
-        public override int Price => 100;
     }
 
-    // Лучник — можно и клонировать, и лечить
+    [UnitInfo("Archer", 120)]
     public class Archer : Unit, ISpecialAbility, ICanBeCloned, ICanBeHealed
     {
-        public override string Name => "Archer";
         public override int MaxHP => 40;
         public override int Attack => 10;
         public override int Defence => 5;
-        public override int Price => 120;
 
         public int AirAttack => 30;
 
@@ -120,14 +129,13 @@ namespace CockroachGame
         }
     }
 
+    [UnitInfo("Wizard", 180)]
     public class Wizard : Unit, ISpecialAbility
     {
-        public override string Name => "Wizard";
         public override int MaxHP => 55;
         public override int Attack => 6;
         public override int Defence => 4;
-        public override int Price => 180;
-
+        
         public int CloneRange => 2;
         public double CloneChance => 0.35;
 
@@ -188,7 +196,6 @@ namespace CockroachGame
                 return;
             }
 
-            // Вставляем нового юнита перед магом
             context.Allies.Insert(selfIndex, clone);
 
             context.Log.AddEvent(new BattleEvent
@@ -233,13 +240,12 @@ namespace CockroachGame
         }
     }
 
+    [UnitInfo("Healer", 130)]
     public class Healer : Unit, ISpecialAbility
     {
-        public override string Name => "Healer";
         public override int MaxHP => 70;
         public override int Attack => 6;
         public override int Defence => 6;
-        public override int Price => 130;
 
         public int HealPower => 25;
         public int HealRange => 2;

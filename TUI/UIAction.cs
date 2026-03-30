@@ -80,23 +80,14 @@ namespace CockroachGame.TUI
     internal class NextAttackAction : UIAction { }
     internal class SkipToEndAction : UIAction { }
 
-    internal class WarriorUnitAction : NamedAction
+    internal class NewUnitAction : NamedAction
     {
-        public override string Name => "Warrior";
+        public UnitType Type;
+        public override string Name => Type.Name;
+
+        public NewUnitAction(UnitType unitType) => Type = unitType;
     }
 
-    internal class ArcherUnitAction : NamedAction
-    {
-        public override string Name => "Archer";
-    }
-    internal class WizardUnitAction : NamedAction
-    {
-        public override string Name => "Wizard";
-    }
-    internal class HealerUnitAction : NamedAction
-    {
-        public override string Name => "Healer";
-    }
     internal class DoneAction : NamedAction
     {
         public override string Name => "Done";

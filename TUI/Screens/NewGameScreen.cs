@@ -108,15 +108,11 @@ namespace CockroachGame.TUI.Screens
             _activeManualBuilder = builder;
             builder.Clear();
 
-            var unitEntries = new NamedAction[]
-            {
-                new WarriorUnitAction(),
-                new WizardUnitAction(),
-                new HealerUnitAction(),
-                new ArcherUnitAction(),
-                new DoneAction(),
-            };
-            _manualUnitSelector = new NamedSelector(unitEntries);
+            List<UnitType> types = UnitFactory.EnumerateUnits();
+            List<NamedAction> unitEntries = types.Select(x => (NamedAction)new NewUnitAction(x)).ToList();
+            unitEntries.Add(new DoneAction());
+
+            _manualUnitSelector = new NamedSelector(unitEntries.ToArray());
 
             // Position inside active half
             int baseX = ActiveSide == 0 ? PanelLeft : PanelRight;

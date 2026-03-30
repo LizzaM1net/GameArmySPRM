@@ -1,5 +1,4 @@
 ﻿using System;
-using static CockroachGame.Archer;
 namespace CockroachGame
 {
     public interface IArmyBuilder
@@ -17,35 +16,33 @@ namespace CockroachGame
         public string DisplayName => "Create random";
         public int MaxPrice { get; set; }
 
+        public UnitFactory Factory;
+
         public RandomArmyBuilder(int maxPrice)
         {
             MaxPrice = maxPrice;
         }
         public List<Unit> Build()
         {
+
             var army = new List<Unit>();
             int remainingPrice = MaxPrice;
 
             // Randomly try to add units while we have budget
-            while (remainingPrice > 0)
+            while (types.Count > 0)
             {
-                Unit unit;
-                int pick = _rng.Next(4);
+                UnitType type = types[_rng.Next(types.Count)];
 
-                if (pick == 0) unit = new Warrior();
-                else if (pick == 1) unit = new Archer();
-                else if (pick == 2) unit = new Wizard();
-                else unit = new Healer();
-
-                if (unit.Price <= remainingPrice)
+                if (type.Price <= remainingPrice)
                 {
+                    Unit unit = type.Create();
                     army.Add(unit);
                     remainingPrice -= unit.Price;
                 }
-                else
+
+                if (type.Price > remainingPrice)
                 {
-                    // No more units can fit within remaining budget
-                    break;
+                    types.Remove(type);
                 }
             }
 
@@ -60,6 +57,8 @@ namespace CockroachGame
         public string DisplayName => "Create manually";
         public int MaxPrice { get; set; }
         public int CurrentPrice => _selected.Sum(u => u.Price);
+
+        public UnitFactory Factory;
 
         public ManualArmyBuilder(int maxPrice)
         {
