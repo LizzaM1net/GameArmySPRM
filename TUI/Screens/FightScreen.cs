@@ -12,8 +12,8 @@ namespace CockroachGame.TUI.Screens
         // Dead = unit.IsAlive == false. Removed from list on cleanup.
         private class UnitRow
         {
-            public Unit Unit { get; }
-            public UnitRow(Unit u) => Unit = u;
+            public IUnit Unit { get; }
+            public UnitRow(IUnit u) => Unit = u;
         }
 
         private readonly List<UnitRow> _rowsA = new();
@@ -37,8 +37,8 @@ namespace CockroachGame.TUI.Screens
 
         public FightScreen(StepByStepBattleEngine engine, IColorTheme theme)
         {
-            List<Unit> armyA = engine.ArmyA;
-            List<Unit> armyB = engine.ArmyB;
+            List<IUnit> armyA = engine.ArmyA;
+            List<IUnit> armyB = engine.ArmyB;
             _theme = theme;
             BattleEngine = engine;
             foreach (var u in armyA) _rowsA.Add(new UnitRow(u));

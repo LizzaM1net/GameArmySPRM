@@ -60,7 +60,7 @@ namespace CockroachGame
             int turnNumber = int.Parse(tn);
             string wh = r.ReadLine();
             int size = int.Parse(wh);
-            List<Unit> armyA = new();
+            List<IUnit> armyA = new();
             for (int y = 0; y < size; y++)
             {
                 string[] row = r.ReadLine()!.Split(':');
@@ -79,7 +79,7 @@ namespace CockroachGame
             }
             string wh2 = r.ReadLine();
             int size2 = int.Parse(wh);
-            List<Unit> armyB = new();
+            List<IUnit> armyB = new();
             for (int y = 0; y < size; y++)
             {
                 string[] row = r.ReadLine()!.Split(':');

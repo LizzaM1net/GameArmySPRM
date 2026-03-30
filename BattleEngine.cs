@@ -14,8 +14,8 @@ namespace CockroachGame
 
     public class StepByStepBattleEngine
     {
-        public readonly List<Unit> ArmyA;
-        public readonly List<Unit> ArmyB;
+        public readonly List<IUnit> ArmyA;
+        public readonly List<IUnit> ArmyB;
 
         private readonly Random _random;
         private readonly Queue<PendingStep> _queue = new();
@@ -34,7 +34,7 @@ namespace CockroachGame
 
         // ── Construction ───────────────────────────────────────────────────────
 
-        public StepByStepBattleEngine(List<Unit> armyA, List<Unit> armyB, int seed = 0)
+        public StepByStepBattleEngine(List<IUnit> armyA, List<IUnit> armyB, int seed = 0)
         {
             ArmyA = armyA;
             ArmyB = armyB;
@@ -44,10 +44,10 @@ namespace CockroachGame
 
         // ── Queue building ─────────────────────────────────────────────────────
 
-        private List<Unit> GetArmy(int side) => side == 0 ? ArmyA : ArmyB;
-        private List<Unit> GetEnemies(int side) => side == 0 ? ArmyB : ArmyA;
+        private List<IUnit> GetArmy(int side) => side == 0 ? ArmyA : ArmyB;
+        private List<IUnit> GetEnemies(int side) => side == 0 ? ArmyB : ArmyA;
 
-        private UnitContext MakeContext(Unit unit, List<Unit> allies, List<Unit> enemies, int index) =>
+        private UnitContext MakeContext(IUnit unit, List<IUnit> allies, List<IUnit> enemies, int index) =>
             new()
             {
                 Self = unit,
@@ -59,7 +59,7 @@ namespace CockroachGame
                 Log = Log
             };
 
-        private bool WillUseAbility(Unit unit, List<Unit> allies, List<Unit> enemies, int index)
+        private bool WillUseAbility(IUnit unit, List<IUnit> allies, List<IUnit> enemies, int index)
         {
             if (unit is not ISpecialAbility ability) return false;
             return ability.CanUseAbility(MakeContext(unit, allies, enemies, index));

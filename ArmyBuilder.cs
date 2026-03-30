@@ -6,7 +6,7 @@ namespace CockroachGame
         string DisplayName { get; }
         int MaxPrice { get; set; }
 
-        List<Unit> Build();
+        List<IUnit> Build();
     }
 
     public class RandomArmyBuilder : IArmyBuilder
@@ -22,10 +22,10 @@ namespace CockroachGame
         {
             MaxPrice = maxPrice;
         }
-        public List<Unit> Build()
+        public List<IUnit> Build()
         {
 
-            var army = new List<Unit>();
+            var army = new List<IUnit>();
             int remainingPrice = MaxPrice;
 
             var types = UnitFactory.EnumerateUnits();
@@ -78,9 +78,9 @@ namespace CockroachGame
             return false;
         }
 
-        public List<Unit> Build()
+        public List<IUnit> Build()
         {
-            return new List<Unit>(_selected);
+            return new List<IUnit>(_selected);
         }
 
         public void Clear()

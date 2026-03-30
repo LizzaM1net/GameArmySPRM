@@ -20,8 +20,8 @@ namespace CockroachGame.TUI.Screens
         public int ActiveSide { get; private set; } = 0;   // 0 = A, 1 = B
         public ISelector ActiveSelector => _manualMode ? _manualUnitSelector : ActiveSide == 0 ? LeftSelector : RightSelector;
 
-        public List<Unit>? ArmyA { get; private set; }
-        public List<Unit>? ArmyB { get; private set; }
+        public List<IUnit>? ArmyA { get; private set; }
+        public List<IUnit>? ArmyB { get; private set; }
         public bool BothArmiesReady => ArmyA != null && ArmyB != null;
 
         // Layout helpers
@@ -78,7 +78,7 @@ namespace CockroachGame.TUI.Screens
         }
 
         // Call after an army is confirmed; updates status text and moves focus
-        public void ConfirmArmy(int side, List<Unit> army)
+        public void ConfirmArmy(int side, List<IUnit> army)
         {
             string summary = DescribeArmy(army);
 
@@ -285,7 +285,7 @@ namespace CockroachGame.TUI.Screens
         private static TextView BuildStatusView(string text) =>
             new(new[] { text });
 
-        private static string DescribeArmy(List<Unit> army)
+        private static string DescribeArmy(List<IUnit> army)
         {
             var groups = army
                 .GroupBy(u => u.Name)

@@ -197,7 +197,7 @@ namespace CockroachGame
                 ui.Select(screen.ActiveSelector);
         }
 
-        static void StartFight(List<Unit> armyA, List<Unit> armyB, UserInterface ui)
+        static void StartFight(List<IUnit> armyA, List<IUnit> armyB, UserInterface ui)
         {
             StepByStepBattleEngine engine = new(armyA, armyB);
             ui.ShowFightScreen(engine);

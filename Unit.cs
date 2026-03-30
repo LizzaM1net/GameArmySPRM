@@ -9,16 +9,11 @@ namespace CockroachGame
         void UseAbility(UnitContext context);
     }
 
-    public interface ICanBeCloned { }
-
-    // Флажок: кого вообще можно лечить
-    public interface ICanBeHealed { }
-
     public class UnitContext
     {
-        public Unit Self { get; init; }
-        public List<Unit> Allies { get; init; }
-        public List<Unit> Enemies { get; init; }
+        public IUnit Self { get; init; }
+        public List<IUnit> Allies { get; init; }
+        public List<IUnit> Enemies { get; init; }
         public int Position { get; init; }      // 1-based
         public int TurnNumber { get; init; }
         public Random Random { get; init; }
@@ -38,7 +33,26 @@ namespace CockroachGame
         }
     }
 
-    public abstract class Unit
+    public interface IUnit
+    {
+        public string Name { get; }
+        public int Price { get; }
+        public int MaxHP { get; }
+        public int HP { get; set; }
+        public bool IsAlive { get; }
+        public int ReceiveDamage(int damage);
+        public int KickUnit(IUnit target);
+        public int Heal(int amount);
+    }
+
+    public interface ICanBeCloned : IUnit {
+        public ICanBeCloned Clone();
+    }
+
+    // Флажок: кого вообще можно лечить
+    public interface ICanBeHealed : IUnit { }
+
+    public abstract class Unit : IUnit
     {
         public string Name => GetType().GetCustomAttribute<UnitInfoAttribute>()!.Name;
         public int Price => GetType().GetCustomAttribute<UnitInfoAttribute>()!.Price;
@@ -64,7 +78,7 @@ namespace CockroachGame
             return damage;
         }
 
-        public int KickUnit(Unit target)
+        public int KickUnit(IUnit target)
         {
             return target.ReceiveDamage(Attack);
         }
@@ -85,6 +99,13 @@ namespace CockroachGame
         public override int MaxHP => 120;
         public override int Attack => 25;
         public override int Defence => 10;
+
+        public ICanBeCloned Clone()
+        {
+            Warrior newUnit = new Warrior();
+            newUnit.HP = HP;
+            return newUnit;
+        }
     }
 
     [UnitInfo("Archer", 120)]
@@ -126,6 +147,13 @@ namespace CockroachGame
                 Damage = damage,
                 IsKill = !target.IsAlive,
             });
+        }
+
+        public ICanBeCloned Clone()
+        {
+            Archer newUnit = new Archer();
+            newUnit.HP = HP;
+            return newUnit;
         }
     }
 
@@ -181,7 +209,7 @@ namespace CockroachGame
             }
 
             var source = candidates[context.Random.Next(candidates.Count)];
-            Unit clone = CreateClone(source);
+            IUnit clone = source.Clone();
 
             if (clone == null)
             {
@@ -208,12 +236,12 @@ namespace CockroachGame
             });
         }
 
-        private List<Unit> GetCloneCandidates(List<Unit> allies, int selfIndex)
+        private List<ICanBeCloned> GetCloneCandidates(List<IUnit> allies, int selfIndex)
         {
             int left = Math.Max(0, selfIndex - CloneRange);
             int right = Math.Min(allies.Count - 1, selfIndex + CloneRange);
 
-            var list = new List<Unit>();
+            var list = new List<ICanBeCloned>();
 
             for (int i = left; i <= right; i++)
             {
@@ -223,20 +251,10 @@ namespace CockroachGame
                 if (!u.IsAlive) continue;
 
                 if (u is ICanBeCloned)
-                    list.Add(u);
+                    list.Add((ICanBeCloned)u);
             }
 
             return list;
-        }
-
-        private Unit CreateClone(Unit source)
-        {
-            return source switch
-            {
-                Warrior => new Warrior(),
-                Archer => new Archer(),
-                _ => null
-            };
         }
     }
 
@@ -284,12 +302,12 @@ namespace CockroachGame
             });
         }
 
-        private List<Unit> GetHealCandidates(List<Unit> allies, int selfIndex)
+        private List<IUnit> GetHealCandidates(List<IUnit> allies, int selfIndex)
         {
             int left = Math.Max(0, selfIndex - HealRange);
             int right = Math.Min(allies.Count - 1, selfIndex + HealRange);
 
-            var list = new List<Unit>();
+            var list = new List<IUnit>();
 
             for (int i = left; i <= right; i++)
             {
@@ -301,7 +319,7 @@ namespace CockroachGame
                 // Лечим только тех, у кого есть флажок ICanBeHealed
                 // => Wizard, Healer и "тяжёлые" без этого флажка лечиться не будут
                 if (u is ICanBeHealed && u.HP < u.MaxHP)
-                    list.Add(u);
+                    list.Add((ICanBeHealed)u);
             }
 
             return list;
