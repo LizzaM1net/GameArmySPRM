@@ -155,6 +155,9 @@ namespace CockroachGame
                         ui.Select(ui.NewGame.ActiveSelector);
                         break;
 
+                    case ExitAction when ui.Fight != null:
+                        break;
+
                     case DoneAction when ui.NewGame != null:
                         ui.NewGame.FinishManualMode();
                         if (ui.NewGame.BothArmiesReady)

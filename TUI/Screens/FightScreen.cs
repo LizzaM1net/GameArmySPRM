@@ -134,6 +134,7 @@ namespace CockroachGame.TUI.Screens
             var unitEntries = new NamedAction[]
             {
                 new SaveGameAction(),
+                new ExitAction(),
                 new DoneAction(),
             };
             MenuSelector = new NamedSelector(unitEntries);
