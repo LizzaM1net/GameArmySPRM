@@ -28,6 +28,8 @@ namespace CockroachGame
             var army = new List<Unit>();
             int remainingPrice = MaxPrice;
 
+            var types = UnitFactory.EnumerateUnits();
+
             // Randomly try to add units while we have budget
             while (types.Count > 0)
             {
