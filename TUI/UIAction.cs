@@ -2,31 +2,31 @@
 
 namespace CockroachGame.TUI
 {
-    internal abstract class UIAction { }
+    public abstract class UIAction { }
 
-    internal abstract class NamedAction : UIAction
+    abstract class NamedAction : UIAction
     {
         public abstract string Name { get; }
     }
 
-    internal class NewGameAction : NamedAction
+    class NewGameAction : NamedAction
     {
         public override string Name => "New Game";
     }
 
-    internal class LoadGameAction : NamedAction
+    class LoadGameAction : NamedAction
     {
         public override string Name => "Load Game";
     }
 
-    internal class ExitAction : NamedAction
+    class ExitAction : NamedAction
     {
         public override string Name => "Exit";
     }
 
-    internal class EscapeAction : UIAction { }
+    class EscapeAction : UIAction { }
 
-    internal class ColorAction : UIAction
+    class ColorAction : UIAction
     {
         public int Color { get; }
         public ColorAction(int color)
@@ -35,27 +35,27 @@ namespace CockroachGame.TUI
         }
     }
 
-    internal class ResumeAction : NamedAction
+    class ResumeAction : NamedAction
     {
         public override string Name => "Resume";
     }
 
-    internal class UndoAction : NamedAction
+    class UndoAction : NamedAction
     {
         public override string Name => "Undo";
     }
 
-    internal class SaveGameAction : NamedAction
+    class SaveGameAction : NamedAction
     {
         public override string Name => "Save game";
     }
 
-    internal class ExitGameAction : NamedAction
+    class ExitGameAction : NamedAction
     {
         public override string Name => "Exit game";
     }
 
-    internal class LoadSaveAction : NamedAction
+    class LoadSaveAction : NamedAction
     {
         public string Path { get; }
         public override string Name { get; }
@@ -69,7 +69,7 @@ namespace CockroachGame.TUI
 
 
     // Cockroach part
-    internal class ArmyBuildAction : NamedAction
+    class ArmyBuildAction : NamedAction
     {
         public IArmyBuilder Builder { get; }
         public override string Name => Builder.DisplayName;
@@ -77,10 +77,10 @@ namespace CockroachGame.TUI
         public ArmyBuildAction(IArmyBuilder builder) => Builder = builder;
     }
 
-    internal class NextAttackAction : UIAction { }
-    internal class SkipToEndAction : UIAction { }
+    class NextAttackAction : UIAction { }
+    class SkipToEndAction : UIAction { }
 
-    internal class NewUnitAction : NamedAction
+    class NewUnitAction : NamedAction
     {
         public UnitType Type;
         public override string Name => Type.Name;
@@ -88,7 +88,7 @@ namespace CockroachGame.TUI
         public NewUnitAction(UnitType unitType) => Type = unitType;
     }
 
-    internal class DoneAction : NamedAction
+    class DoneAction : NamedAction
     {
         public override string Name => "Done";
     }

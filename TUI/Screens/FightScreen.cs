@@ -34,7 +34,8 @@ namespace CockroachGame.TUI.Screens
 
         // ── Construction ───────────────────────────────────────────────────────
 
-        public FightScreen(StepByStepBattleEngine engine, IColorTheme theme)
+        public FightScreen(UserInterface newUi, StepByStepBattleEngine engine, IColorTheme theme)
+            : base(newUi)
         {
             List<IUnit> armyA = engine.ArmyA;
             List<IUnit> armyB = engine.ArmyB;
@@ -50,7 +51,7 @@ namespace CockroachGame.TUI.Screens
         // ── Public API used by Program.cs ──────────────────────────────────────
 
         /// <summary>Mark a unit as the one about to attack (shows ">").</summary>
-        public void HighlightNextAttacker(int side, int index)
+        private void HighlightNextAttacker(int side, int index)
         {
             int prevSide = _highlightSide;
             int prevIndex = _highlightIndex;
@@ -118,9 +119,9 @@ namespace CockroachGame.TUI.Screens
             DrawStatusBar();
         }
 
-        public void SetTurnNumber(int t)
+        public void ShowTurnNumber()
         {
-            _statusText = $"Turn {t}";
+            _statusText = $"Turn {BattleEngine.TurnNumber}";
             DrawStatusBar();
         }
 
@@ -172,6 +173,103 @@ namespace CockroachGame.TUI.Screens
                 Console.Write(new string(' ', Width - 1));
             }
             _hint.Blank();
+        }
+
+        public override bool ProcessAction(UIAction action)
+        {
+            switch (action)
+            {
+                case EscapeAction:
+                    OpenMenu();
+                    ui.Select(MenuSelector);
+                    return true;
+
+                case NextAttackAction:
+                    bool battleOver = HandleSpace();
+                    if (battleOver) EndFight();
+                    return true;
+
+                case SkipToEndAction:
+                    HandleSkipToEnd();
+                    EndFight();
+                    return true;
+
+                case SaveGameAction:
+                    GameStateSerializer.Save(BattleEngine);
+                    HideMenu();
+                    return true;
+
+                case DoneAction:
+                    HideMenu();
+                    return true;
+
+                case ExitAction:
+                    return true;
+            }
+
+            return false;
+        }
+
+        bool HandleSpace()
+        {
+            if (BattleEngine.IsQueueEmpty)
+            {
+                Thread.Sleep(450);
+                BattleEngine.FinalizeTurn();
+                SyncUnitsFromEngine();
+                RemoveDeadUnits();
+
+                if (BattleEngine.IsBattleOver) return true;
+
+                ShowTurnNumber();
+                HighlightPending();
+                return false;
+            }
+
+            ClearHighlight();
+
+            BattleEvent? evt = BattleEngine.ExecuteNextStep();
+            SyncUnitsFromEngine();
+            RefreshAllUnits();
+            SetLastEvent(evt, BattleEngine.TurnNumber);
+
+            if (BattleEngine.IsBattleOver) return true;
+
+            if (!BattleEngine.IsQueueEmpty)
+                HighlightPending();
+
+            return false;
+        }
+
+        void HandleSkipToEnd()
+        {
+            ClearHighlight();
+            BattleEngine.RunToEnd();
+
+            RefreshAllUnits();
+            SetLastEvent(BattleEngine.Log.Events.LastOrDefault(), BattleEngine.TurnNumber - 1);
+            Thread.Sleep(450);
+            RemoveDeadUnits();
+        }
+
+        void EndFight()
+        {
+            bool aAlive = BattleEngine.ArmyA.Any(u => u.IsAlive);
+            bool bAlive = BattleEngine.ArmyB.Any(u => u.IsAlive);
+
+            string result = (aAlive, bAlive) switch
+            {
+                (true, false) => "⚔  Army A wins!",
+                (false, true) => "⚔  Army B wins!",
+                _ => "⚔  Draw!"
+            };
+
+            UserInterface.PrintStatus($"{result}   Press any key to return to menu...");
+
+            Console.ReadKey(true);
+            UserInterface.ClearStatus();
+            ui.ShowMenuScreen();
+            ui.Select(ui.Menu!.Selector);
         }
 
         // ── Private drawing helpers ────────────────────────────────────────────
@@ -280,6 +378,14 @@ namespace CockroachGame.TUI.Screens
             foreach (var unit in army)
                 rows.Add(new UnitRow(unit));
         }
+
+        public void HighlightPending()
+        {
+            var next = BattleEngine.PeekNextStep();
+            if (next != null)
+                HighlightNextAttacker(next.Side, next.Index);
+        }
+
         private void DrawStatusBar()
         {
             int y = UnitsEndY + 1;

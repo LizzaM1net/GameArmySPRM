@@ -76,19 +76,19 @@ namespace CockroachGame.TUI
 
         public void ShowMenuScreen()
         {
-            Menu = new MenuScreen();
+            Menu = new MenuScreen(this);
             CurrentScreen = Menu;
         }
 
         public void ShowNewGameScreen()
         {
-            NewGame = new NewGameScreen();
+            NewGame = new NewGameScreen(this);
             CurrentScreen = NewGame;
         }
 
         public void ShowFightScreen(StepByStepBattleEngine engine)
         {
-            Fight = new FightScreen(engine, ColorTheme);
+            Fight = new FightScreen(this, engine, ColorTheme);
             CurrentScreen = Fight;
         }
 
@@ -103,6 +103,13 @@ namespace CockroachGame.TUI
         {
             Console.SetCursorPosition(0, Console.WindowHeight - 1);
             Console.Write(status);
+            ResetCursor();
+        }
+
+        public static void ClearStatus()
+        {
+            Console.SetCursorPosition(0, Console.WindowHeight - 1);
+            Console.Write(new String(' ', Console.WindowWidth));
             ResetCursor();
         }
     }

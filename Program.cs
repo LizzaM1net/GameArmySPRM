@@ -85,202 +85,22 @@ namespace CockroachGame
 
             while (true)
             {
-                switch (ui.Update())
+                UIAction action = ui.Update();
+
+                if (ui.CurrentScreen != null &&
+                    ui.CurrentScreen.ProcessAction(action))
                 {
-                    // ── Main menu ──────────────────────────
-                    case NewGameAction:
-                        ui.ShowNewGameScreen();
-                        ui.Select(ui.NewGame!.LeftSelector);
-                        break;
+                    continue;
+                }
 
-                    case EscapeAction when ui.CurrentScreen == ui.NewGame:
-                        ui.ShowMenuScreen();
-                        ui.Select(ui.Menu!.Selector);
-                        break;
-
-                    case EscapeAction when ui.CurrentScreen == ui.Menu:
-                        if (ui.Menu!.loadGameVisible)
-                        {
-                            ui.Menu!.loadGameVisible = false;
-                            ui.Menu!.LoadSelector.Blank();
-                            ui.Select(ui.Menu!.Selector);
-                            break;
-                        }
-                        return;
-
-                    case EscapeAction when ui.Fight != null:
-                        ui.Fight.OpenMenu();
-                        ui.Select(ui.Fight.MenuSelector);
-                        break;
-
-                    // ── Army creation ──────────────────────
-                    case ArmyBuildAction action when ui.NewGame != null:
-                        HandleArmyBuild(action, ui);
-                        break;
-
-                    // ── Fight screen ───────────────────────
-                    case NextAttackAction when ui.Fight != null:
-                        {
-                            bool battleOver = HandleSpace(ui.Fight.BattleEngine, ui.Fight);
-                            if (battleOver) EndFight(ui, ui.Fight.BattleEngine);
-                            break;
-                        }
-
-                    case SkipToEndAction when ui.Fight != null:
-                        HandleSkipToEnd(ui.Fight.BattleEngine!, ui.Fight);
-                        EndFight(ui, ui.Fight.BattleEngine);
-                        break;
-
-                    case SaveGameAction when ui.Fight != null:
-                        GameStateSerializer.Save(ui.Fight.BattleEngine);
-                        ui.Fight.HideMenu();
-                        break;
-
-                    case LoadGameAction when ui.CurrentScreen == ui.Menu:
-                        ui.Menu!.loadGameVisible = true;
-                        ui.Menu!.Selector.Blank();
-                        ui.Menu!.LoadSelector.Model = GameStateSerializer.GetLoadActions();
-                        ui.Select(ui.Menu!.LoadSelector);
-                        break;
-
-                    case LoadSaveAction a:
-                        StepByStepBattleEngine engine = GameStateSerializer.Load(a.Path);
-                        ui.ShowFightScreen(engine);
-                        break;
-
-                    case DoneAction when ui.Fight != null:
-                        ui.Fight.HideMenu();
-                        break;
-
-                    case NewUnitAction a when ui.NewGame != null:
-                        ui.NewGame.AddUnit(a.Type.Create());
-                        ui.Select(ui.NewGame.ActiveSelector);
-                        break;
-
-                    case ExitAction when ui.Fight != null:
-                        break;
-
-                    case DoneAction when ui.NewGame != null:
-                        ui.NewGame.FinishManualMode();
-                        if (ui.NewGame.BothArmiesReady)
-                            StartFight(ui.NewGame.ArmyA!, ui.NewGame.ArmyB!, ui);
-                        else
-                            ui.Select(ui.NewGame.ActiveSelector);
-                        break;
-
+                switch (action)
+                {
                     // ── Fallback ───────────────────────────
                     case ExitAction:
+                    case EscapeAction:
                         return;
                 }
             }
-        }
-
-        // ── Army build handler ─────────────────────────────────────────────────
-
-        static void HandleArmyBuild(ArmyBuildAction action, UserInterface ui)
-        {
-            var screen = ui.NewGame!;
-
-            if (action.Builder is ManualArmyBuilder manual)
-            {
-                screen.StartManualMode(manual);
-                ui.Select(screen.ActiveSelector);
-                return;
-            }
-            else
-            {
-                var army = action.Builder.Build();
-                screen.ConfirmArmy(screen.ActiveSide, army);
-            }
-
-            if (screen.BothArmiesReady)
-                StartFight(screen.ArmyA!, screen.ArmyB!, ui);
-            else
-                ui.Select(screen.ActiveSelector);
-        }
-
-        static void StartFight(List<IUnit> armyA, List<IUnit> armyB, UserInterface ui)
-        {
-            StepByStepBattleEngine engine = new(armyA, armyB);
-            ui.ShowFightScreen(engine);
-            var screen = ui.Fight!;
-
-            screen.DrawChrome();
-            HighlightPending(screen.BattleEngine, screen);
-        }
-
-        static bool HandleSpace(StepByStepBattleEngine engine, FightScreen screen)
-        {
-            if (engine.IsQueueEmpty)
-            {
-                Thread.Sleep(450);
-                engine.FinalizeTurn();
-                screen.SyncUnitsFromEngine();
-                screen.RemoveDeadUnits();
-
-                if (engine.IsBattleOver) return true;
-
-                screen.SetTurnNumber(engine.TurnNumber);
-                HighlightPending(engine, screen);
-                return false;
-            }
-
-            screen.ClearHighlight();
-
-            BattleEvent? evt = engine.ExecuteNextStep();
-            screen.SyncUnitsFromEngine();
-            screen.RefreshAllUnits();
-            screen.SetLastEvent(evt, engine.TurnNumber);
-
-            if (engine.IsBattleOver) return true;
-
-            if (!engine.IsQueueEmpty)
-                HighlightPending(engine, screen);
-
-            return false;
-        }
-
-        static void HandleSkipToEnd(StepByStepBattleEngine engine, FightScreen screen)
-        {
-            screen.ClearHighlight();
-            engine.RunToEnd();
-
-            screen.RefreshAllUnits();
-            screen.SetLastEvent(engine.Log.Events.LastOrDefault(), engine.TurnNumber - 1);
-            Thread.Sleep(450);
-            screen.RemoveDeadUnits();
-        }
-
-        static void EndFight(UserInterface ui, StepByStepBattleEngine engine)
-        {
-            ShowBattleResult(engine);
-            Console.ReadKey(true);
-            ui.ShowMenuScreen();
-            ui.Select(ui.Menu!.Selector);
-        }
-
-        // ── Helpers ────────────────────────────────────────────────────────────
-
-        static void HighlightPending(StepByStepBattleEngine engine, FightScreen screen)
-        {
-            var next = engine.PeekNextStep();
-            if (next != null)
-                screen.HighlightNextAttacker(next.Side, next.Index);
-        }
-
-        static void ShowBattleResult(StepByStepBattleEngine engine)
-        {
-            bool aAlive = engine.ArmyA.Any(u => u.IsAlive);
-            bool bAlive = engine.ArmyB.Any(u => u.IsAlive);
-
-            string result = (aAlive, bAlive) switch
-            {
-                (true, false) => "⚔  Army A wins!",
-                (false, true) => "⚔  Army B wins!",
-                _ => "⚔  Draw!"
-            };
-
-            UserInterface.PrintStatus($"{result}   Press any key to return to menu...");
         }
     }
 }

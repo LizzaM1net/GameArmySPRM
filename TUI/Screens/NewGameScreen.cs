@@ -42,7 +42,8 @@ namespace CockroachGame.TUI.Screens
         private TextView? _manualSelectedView;
         private TextView? _manualProgressBar;
 
-        public NewGameScreen()
+        public NewGameScreen(UserInterface newUi)
+            : base(newUi)
         {
             _title = new(new[] { $"── Create armies ──" });
             _title.SetPosition((Width - _title.Width) / 2, 1);
@@ -277,6 +278,65 @@ namespace CockroachGame.TUI.Screens
             LeftSelector.Blank();
             RightSelector.Blank();
             _hint.Blank();
+        }
+
+        private void HandleArmyBuild(ArmyBuildAction action)
+        {
+            if (action.Builder is ManualArmyBuilder manual)
+            {
+                StartManualMode(manual);
+                ui.Select(ActiveSelector);
+                return;
+            }
+            else
+            {
+                var army = action.Builder.Build();
+                ConfirmArmy(ActiveSide, army);
+            }
+
+            if (BothArmiesReady)
+                StartFight();
+            else
+                ui.Select(ActiveSelector);
+        }
+
+        void StartFight()
+        {
+            StepByStepBattleEngine engine = new(ArmyA!, ArmyB!);
+            ui.ShowFightScreen(engine);
+            var screen = ui.Fight!;
+
+            screen.DrawChrome();
+            screen.HighlightPending();
+        }
+
+        public override bool ProcessAction(UIAction action)
+        {
+            switch (action)
+            {
+                case EscapeAction:
+                    ui.ShowMenuScreen();
+                    ui.Select(ui.Menu!.Selector);
+                    return true;
+
+                case ArmyBuildAction a:
+                    HandleArmyBuild(a);
+                    return true;
+
+                case DoneAction:
+                    FinishManualMode();
+                    if (BothArmiesReady)
+                        StartFight();
+                    else
+                        ui.Select(ActiveSelector);
+                    return true;
+
+                case NewUnitAction a:
+                    AddUnit(a.Type.Create());
+                    ui.Select(ActiveSelector);
+                    return true;
+            }
+            return false;
         }
 
         private static TextView BuildStatusView(string text) =>

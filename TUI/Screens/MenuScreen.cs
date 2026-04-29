@@ -21,7 +21,8 @@ namespace CockroachGame.TUI.Screens
             "╚═════╝ ╚═╝  ╚═╝   ╚═╝      ╚═╝   ╚══════╝╚══════╝"
         };
 
-        public MenuScreen()
+        public MenuScreen(UserInterface newUi)
+            : base(newUi)
         {
             TextView = new(Header);
             int xOffset = (Width - TextView.Width) / 2;
@@ -56,6 +57,36 @@ namespace CockroachGame.TUI.Screens
             TextView.Draw();
             Selector.Draw();
             _hint.Draw();
+        }
+
+        public override bool ProcessAction(UIAction action)
+        {
+            switch (action) {
+                case NewGameAction:
+                    ui.ShowNewGameScreen();
+                    ui.Select(ui.NewGame!.LeftSelector);
+                    return true;
+
+                case LoadGameAction when ui.CurrentScreen == ui.Menu:
+                    loadGameVisible = true;
+                    Selector.Blank();
+                    LoadSelector.Model = GameStateSerializer.GetLoadActions();
+                    ui.Select(LoadSelector);
+                    return true;
+
+                case LoadSaveAction a:
+                    StepByStepBattleEngine engine = GameStateSerializer.Load(a.Path);
+                    ui.ShowFightScreen(engine);
+                    return true;
+
+                case EscapeAction when loadGameVisible:
+                    loadGameVisible = false;
+                    LoadSelector.Blank();
+                    ui.Select(Selector);
+                    return true;
+            }
+
+            return false;
         }
     }
 }
