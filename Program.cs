@@ -1,12 +1,6 @@
 ﻿using CockroachGame.TUI;
 using CockroachGame.TUI.Screens;
-using System;
-using System.Collections.Generic;
-using System.Drawing;
-using System.Linq;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using static CockroachGame.Archer;
 
 namespace CockroachGame
 {
@@ -105,6 +99,13 @@ namespace CockroachGame
                         break;
 
                     case EscapeAction when ui.CurrentScreen == ui.Menu:
+                        if (ui.Menu!.loadGameVisible)
+                        {
+                            ui.Menu!.loadGameVisible = false;
+                            ui.Menu!.LoadSelector.Blank();
+                            ui.Select(ui.Menu!.Selector);
+                            break;
+                        }
                         return;
 
                     case EscapeAction when ui.Fight != null:
@@ -136,9 +137,10 @@ namespace CockroachGame
                         break;
 
                     case LoadGameAction when ui.CurrentScreen == ui.Menu:
+                        ui.Menu!.loadGameVisible = true;
                         ui.Menu!.Selector.Blank();
-                        ui.Menu!.Selector.Model = GameStateSerializer.GetLoadActions();
-                        ui.Select(ui.Menu!.Selector);
+                        ui.Menu!.LoadSelector.Model = GameStateSerializer.GetLoadActions();
+                        ui.Select(ui.Menu!.LoadSelector);
                         break;
 
                     case LoadSaveAction a:

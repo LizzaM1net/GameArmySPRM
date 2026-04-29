@@ -1,8 +1,5 @@
-﻿using System;
-using CockroachGame.TUI;
-using System.Drawing;
+﻿using CockroachGame.TUI;
 using System.Globalization;
-using System.Numerics;
 
 namespace CockroachGame
 {
@@ -27,27 +24,13 @@ namespace CockroachGame
             w.WriteLine($"{engine.ArmyA.Count}");
             foreach (var unit in engine.ArmyA)
             {
-                if (unit is Warrior)
-                {
-                    w.WriteLine($"Warrior:{unit.HP}");
-                }
-                else if (unit is Archer)
-                {
-                    w.WriteLine($"Archer:{unit.HP}");
-                }
+                w.WriteLine($"{unit.Name}:{unit.HP}");
             }
 
             w.WriteLine($"{engine.ArmyB.Count}");
             foreach (var unit in engine.ArmyB)
             {
-                if (unit is Warrior)
-                {
-                    w.WriteLine($"Warrior:{unit.HP}");
-                }
-                else if (unit is Archer)
-                {
-                    w.WriteLine($"Archer:{unit.HP}");
-                }
+                w.WriteLine($"{unit.Name}:{unit.HP}");
             }
 
             return path;
@@ -55,6 +38,8 @@ namespace CockroachGame
 
         public static StepByStepBattleEngine Load(string path)
         {
+            List<UnitType> types = UnitFactory.EnumerateUnits();
+
             using StreamReader r = new(path);
             string tn = r.ReadLine();
             int turnNumber = int.Parse(tn);
@@ -64,18 +49,9 @@ namespace CockroachGame
             for (int y = 0; y < size; y++)
             {
                 string[] row = r.ReadLine()!.Split(':');
-                int hp = int.Parse(row[1]);
-                if (row[0] == "Warrior")
-                {
-                    Warrior warrior = new();
-                    warrior.HP = hp;
-                    armyA.Add(warrior);
-                } else if (row[0] == "Archer")
-                {
-                    Archer archer = new();
-                    archer.HP = hp;
-                    armyA.Add(archer);
-                }
+                Unit unit = types.Find(x => x.Name == row[0]).Create();
+                unit.HP = int.Parse(row[1]);
+                armyA.Add(unit);
             }
             string wh2 = r.ReadLine();
             int size2 = int.Parse(wh);
@@ -83,19 +59,9 @@ namespace CockroachGame
             for (int y = 0; y < size; y++)
             {
                 string[] row = r.ReadLine()!.Split(':');
-                int hp = int.Parse(row[1]);
-                if (row[0] == "Warrior")
-                {
-                    Warrior warrior = new();
-                    warrior.HP = hp;
-                    armyB.Add(warrior);
-                }
-                else if (row[0] == "Archer")
-                {
-                    Archer archer = new();
-                    archer.HP = hp;
-                    armyB.Add(archer);
-                }
+                Unit unit = types.Find(x => x.Name == row[0]).Create();
+                unit.HP = int.Parse(row[1]);
+                armyB.Add(unit);
             }
             StepByStepBattleEngine engine = new(armyA, armyB, 0);
             engine.TurnNumber = turnNumber;

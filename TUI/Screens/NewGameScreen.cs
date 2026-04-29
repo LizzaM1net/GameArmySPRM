@@ -1,7 +1,4 @@
-﻿using CockroachGame.TUI;
-using CockroachGame.TUI.Items;
-using System;
-using static CockroachGame.Archer;
+﻿using CockroachGame.TUI.Items;
 
 namespace CockroachGame.TUI.Screens
 {

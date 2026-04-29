@@ -1,5 +1,4 @@
-﻿using System;
-namespace CockroachGame
+﻿namespace CockroachGame
 {
     public interface IArmyBuilder
     {

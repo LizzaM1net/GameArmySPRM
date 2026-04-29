@@ -1,5 +1,4 @@
-﻿using System;
-using CockroachGame.TUI.Items;
+﻿using CockroachGame.TUI.Items;
 
 namespace CockroachGame.TUI.Screens
 {

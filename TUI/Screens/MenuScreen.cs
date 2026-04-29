@@ -1,5 +1,4 @@
-﻿using System;
-using CockroachGame.TUI.Items;
+﻿using CockroachGame.TUI.Items;
 
 namespace CockroachGame.TUI.Screens
 {
@@ -7,7 +6,10 @@ namespace CockroachGame.TUI.Screens
     {
         private readonly TextView TextView;
         public readonly NamedSelector Selector;
+        public readonly NamedSelector LoadSelector;
         private readonly TextView _hint;
+
+        public bool loadGameVisible = false;
 
         private static readonly string[] Header =
         {
@@ -34,6 +36,9 @@ namespace CockroachGame.TUI.Screens
 
             Selector = new(entries);
             Selector.SetPosition(2, 3 + TextView.Height + 2);
+
+            LoadSelector = new();
+            LoadSelector.SetPosition(2, 3 + TextView.Height + 2);
 
             _hint = new(new[] { "↑↓ navigate   Enter confirm   Esc exit" });
             _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);

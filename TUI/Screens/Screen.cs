@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace CockroachGame.TUI.Screens
+﻿namespace CockroachGame.TUI.Screens
 {
     public abstract class Screen
     {

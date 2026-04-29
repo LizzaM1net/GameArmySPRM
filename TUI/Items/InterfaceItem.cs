@@ -1,8 +1,4 @@
-﻿using System;
-using System.Drawing;
-using System.Text;
-
-namespace CockroachGame.TUI.Items
+﻿namespace CockroachGame.TUI.Items
 {
     internal class InterfaceItem
     {

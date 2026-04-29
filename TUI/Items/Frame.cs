@@ -1,5 +1,4 @@
-﻿using System;
-namespace CockroachGame.TUI.Items
+﻿namespace CockroachGame.TUI.Items
 {
     internal class Frame : InterfaceItem
     {

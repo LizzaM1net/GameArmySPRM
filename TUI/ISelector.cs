@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace CockroachGame.TUI
+﻿namespace CockroachGame.TUI
 {
     internal interface ISelector
     {

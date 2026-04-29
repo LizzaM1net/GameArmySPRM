@@ -1,5 +1,4 @@
-﻿using System;
-namespace CockroachGame.TUI.Items
+﻿namespace CockroachGame.TUI.Items
 {
     internal class NamedSelector : InterfaceItem, ISelector
     {
@@ -25,6 +24,8 @@ namespace CockroachGame.TUI.Items
         {
             Model = model;
         }
+
+        public NamedSelector() {}
 
         public void SetPosition(int x, int y)
         {
