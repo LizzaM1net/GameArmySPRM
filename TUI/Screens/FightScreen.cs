@@ -150,6 +150,7 @@ namespace CockroachGame.TUI.Screens
             RedrawUnitsArea();
             DrawStatusBar();
             _hint.Draw();
+            HighlightPending();
         }
 
         public override void Blank()
@@ -191,6 +192,7 @@ namespace CockroachGame.TUI.Screens
                     return true;
 
                 case ExitAction:
+                    ui.ShowMenuScreen();
                     return true;
             }
 

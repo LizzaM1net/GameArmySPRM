@@ -304,10 +304,6 @@ namespace CockroachGame.TUI.Screens
         {
             StepByStepBattleEngine engine = new(ArmyA!, ArmyB!);
             ui.ShowFightScreen(engine);
-            var screen = ui.Fight!;
-
-            screen.DrawChrome();
-            screen.HighlightPending();
         }
 
         public override bool ProcessAction(UIAction action)

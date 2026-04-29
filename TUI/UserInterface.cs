@@ -76,7 +76,8 @@ namespace CockroachGame.TUI
 
         public void ShowMenuScreen()
         {
-            Menu = new MenuScreen(this);
+            Menu ??= new MenuScreen(this);
+
             CurrentScreen = Menu;
         }
 
