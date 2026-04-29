@@ -215,6 +215,7 @@ namespace CockroachGame
             {
                 Thread.Sleep(450);
                 engine.FinalizeTurn();
+                screen.SyncUnitsFromEngine();
                 screen.RemoveDeadUnits();
 
                 if (engine.IsBattleOver) return true;
@@ -225,7 +226,9 @@ namespace CockroachGame
             }
 
             screen.ClearHighlight();
+
             BattleEvent? evt = engine.ExecuteNextStep();
+            screen.SyncUnitsFromEngine();
             screen.RefreshAllUnits();
             screen.SetLastEvent(evt, engine.TurnNumber);
 

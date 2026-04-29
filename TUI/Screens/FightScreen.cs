@@ -264,7 +264,22 @@ namespace CockroachGame.TUI.Screens
                 Console.Write($"{marker}{name}  {hp}");
             }
         }
+        public void SyncUnitsFromEngine()
+        {
+            SyncArmy(_rowsA, BattleEngine.ArmyA);
+            SyncArmy(_rowsB, BattleEngine.ArmyB);
 
+            RedrawUnitsArea();
+            DrawStatusBar();
+        }
+
+        private void SyncArmy(List<UnitRow> rows, List<IUnit> army)
+        {
+            rows.Clear();
+
+            foreach (var unit in army)
+                rows.Add(new UnitRow(unit));
+        }
         private void DrawStatusBar()
         {
             int y = UnitsEndY + 1;

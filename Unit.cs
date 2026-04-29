@@ -263,9 +263,11 @@ namespace CockroachGame
 
                 var u = allies[i];
                 if (!u.IsAlive) continue;
+                if (u is Wizard) continue;
+                if (u is Healer) continue;
 
-                if (u is ICanBeCloned)
-                    list.Add((ICanBeCloned)u);
+                if (u is ICanBeCloned clonable)
+                    list.Add(clonable);
             }
 
             return list;
