@@ -108,6 +108,21 @@ namespace CockroachGame
         }
     }
 
+    [UnitInfo("Giant", 130)]
+    public class Giant : Unit, ICanBeCloned, ICanBeHealed
+    {
+        public override int MaxHP => 300;
+        public override int Attack => 25;
+        public override int Defence => 10;
+
+        public ICanBeCloned Clone()
+        {
+            Giant newUnit = new Giant();
+            newUnit.HP = HP;
+            return newUnit;
+        }
+    }
+
     [UnitInfo("Archer", 120)]
     public class Archer : Unit, ISpecialAbility, ICanBeCloned, ICanBeHealed
     {
