@@ -1,4 +1,5 @@
 ﻿using CockroachGame.TUI;
+using System;
 using System.Globalization;
 
 namespace CockroachGame
@@ -14,6 +15,15 @@ namespace CockroachGame
             return Path.Combine(dir, "save" + name + ".txt");
         }
 
+        private static void SaveArmy(TextWriter w, List<IUnit> army)
+        {
+            w.WriteLine($"{army.Count}");
+            foreach (var unit in army)
+            {
+                w.WriteLine($"{unit.Name}:{unit.HP}");
+            }
+        }
+
         public static string Save(StepByStepBattleEngine engine)
         {
             string path = GetSavePath();
@@ -21,28 +31,14 @@ namespace CockroachGame
             using StreamWriter w = new(path);
 
             w.WriteLine($"{engine.TurnNumber}");
-            w.WriteLine($"{engine.ArmyA.Count}");
-            foreach (var unit in engine.ArmyA)
-            {
-                w.WriteLine($"{unit.Name}:{unit.HP}");
-            }
-
-            w.WriteLine($"{engine.ArmyB.Count}");
-            foreach (var unit in engine.ArmyB)
-            {
-                w.WriteLine($"{unit.Name}:{unit.HP}");
-            }
+            SaveArmy(w, engine.ArmyA);
+            SaveArmy(w, engine.ArmyB);
 
             return path;
         }
 
-        public static StepByStepBattleEngine Load(string path)
+        private static List<IUnit> LoadArmy(TextReader r, List<UnitType> types)
         {
-            List<UnitType> types = UnitFactory.EnumerateUnits();
-
-            using StreamReader r = new(path);
-            string tn = r.ReadLine();
-            int turnNumber = int.Parse(tn);
             string wh = r.ReadLine();
             int size = int.Parse(wh);
             List<IUnit> armyA = new();
@@ -53,16 +49,19 @@ namespace CockroachGame
                 unit.HP = int.Parse(row[1]);
                 armyA.Add(unit);
             }
-            string wh2 = r.ReadLine();
-            int size2 = int.Parse(wh);
-            List<IUnit> armyB = new();
-            for (int y = 0; y < size; y++)
-            {
-                string[] row = r.ReadLine()!.Split(':');
-                Unit unit = types.Find(x => x.Name == row[0]).Create();
-                unit.HP = int.Parse(row[1]);
-                armyB.Add(unit);
-            }
+
+            return armyA;
+        }
+
+        public static StepByStepBattleEngine Load(string path)
+        {
+            List<UnitType> types = UnitFactory.EnumerateUnits();
+
+            using StreamReader r = new(path);
+            string tn = r.ReadLine();
+            int turnNumber = int.Parse(tn);
+            List<IUnit> armyA = LoadArmy(r, types);
+            List<IUnit> armyB = LoadArmy(r, types);
             StepByStepBattleEngine engine = new(armyA, armyB, 0);
             engine.TurnNumber = turnNumber;
             return engine;
