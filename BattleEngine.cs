@@ -20,7 +20,8 @@ namespace CockroachGame
         private readonly Random _random;
         private readonly Queue<PendingStep> _queue = new();
 
-        public readonly BattleLog Log = new();
+        public readonly BattleEventStream eventStream = new();
+        public readonly BattleLogObserver logObserver = new();
         public int TurnNumber { get; set; } = 1;
 
         // True once both armies have been cleaned up and one is empty
@@ -36,6 +37,7 @@ namespace CockroachGame
 
         public StepByStepBattleEngine(List<IUnit> armyA, List<IUnit> armyB, int seed = 0)
         {
+            eventStream.Add(logObserver);
             ArmyA = armyA;
             ArmyB = armyB;
             _random = seed == 0 ? new Random() : new Random(seed);
@@ -56,7 +58,7 @@ namespace CockroachGame
                 Position = index + 1,
                 TurnNumber = TurnNumber,
                 Random = _random,
-                Log = Log
+                EventStream = eventStream
             };
 
         private bool WillUseAbility(IUnit unit, List<IUnit> allies, List<IUnit> enemies, int index)
@@ -86,19 +88,19 @@ namespace CockroachGame
             }
         }
 
-        public BattleEvent? ExecuteNextStep()
+        public void ExecuteNextStep()
         {
-            if (!_queue.TryDequeue(out var step)) return null;
+            if (!_queue.TryDequeue(out var step)) return;
 
             var army = GetArmy(step.Side);
             var enemies = GetEnemies(step.Side);
 
-            if (step.Index >= army.Count) return null;
+            if (step.Index >= army.Count) return;
             var unit = army[step.Index];
 
             if (step.Type == StepType.FrontAttack)
             {
-                if (enemies.Count == 0 || !unit.IsAlive || !enemies[0].IsAlive) return null;
+                if (enemies.Count == 0 || !unit.IsAlive || !enemies[0].IsAlive) return;
 
                 int dmg = unit.KickUnit(enemies[0]);
 
@@ -110,14 +112,13 @@ namespace CockroachGame
                     Damage = dmg,
                     IsKill = !enemies[0].IsAlive
                 };
-                Log.AddEvent(evt);
-                return evt;
+                eventStream.Publish(evt);
+                return;
             }
             else // SpecialAbility
             {
                 if (unit is ISpecialAbility ability)
                 {
-                    int prevEvents = Log.Events.Count;
                     int oldArmyCount = army.Count;
 
                     ability.UseAbility(MakeContext(unit, army, enemies, step.Index));
@@ -139,12 +140,10 @@ namespace CockroachGame
                             _queue.Enqueue(s);
                         }
                     }
-
-                    return Log.Events.Count > prevEvents ? Log.Events.Last() : null;
                 }
             }
 
-            return null;
+            return;
         }
 
         public void FinalizeTurn()

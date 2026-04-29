@@ -2,7 +2,7 @@
 
 namespace CockroachGame.TUI.Screens
 {
-    internal class FightScreen : Screen
+    internal class FightScreen : Screen, BattleEventObserver
     {
         private readonly IColorTheme _theme;
 
@@ -46,6 +46,13 @@ namespace CockroachGame.TUI.Screens
 
             _hint = new(new[] { "Space attack   Enter finish" });
             _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
+
+            BattleEngine.eventStream.Add(this);
+        }
+
+        ~FightScreen()
+        {
+            BattleEngine.eventStream.Remove(this);
         }
 
         // ── Public API used by Program.cs ──────────────────────────────────────
@@ -97,26 +104,6 @@ namespace CockroachGame.TUI.Screens
             _highlightSide = -1;
             _highlightIndex = -1;
             RedrawUnitsArea();
-        }
-
-        /// <summary>Update the status bar after a step.</summary>
-        public void SetLastEvent(BattleEvent? evt, int turnNumber)
-        {
-            if (evt == null)
-            {
-                _statusText = $"Turn {turnNumber}";
-            }
-            else
-            {
-                string kill = evt.IsKill ? " ☠ KILL" : "";
-                string hpText = evt.Damage >= 0
-                    ? $"-{evt.Damage} HP"
-                    : $"+{Math.Abs(evt.Damage)} HP";
-
-                _statusText = $"Turn {turnNumber} {evt.Attacker} → {evt.Target} {hpText}{kill}";
-            }
-
-            DrawStatusBar();
         }
 
         public void ShowTurnNumber()
@@ -228,10 +215,9 @@ namespace CockroachGame.TUI.Screens
 
             ClearHighlight();
 
-            BattleEvent? evt = BattleEngine.ExecuteNextStep();
+            BattleEngine.ExecuteNextStep();
             SyncUnitsFromEngine();
             RefreshAllUnits();
-            SetLastEvent(evt, BattleEngine.TurnNumber);
 
             if (BattleEngine.IsBattleOver) return true;
 
@@ -247,7 +233,6 @@ namespace CockroachGame.TUI.Screens
             BattleEngine.RunToEnd();
 
             RefreshAllUnits();
-            SetLastEvent(BattleEngine.Log.Events.LastOrDefault(), BattleEngine.TurnNumber - 1);
             Thread.Sleep(450);
             RemoveDeadUnits();
         }
@@ -393,6 +378,25 @@ namespace CockroachGame.TUI.Screens
             Console.Write(new string(' ', Width - 1));
             Console.SetCursorPosition(2, y);
             Console.Write($"{_theme.DimFormat}{_statusText}{_theme.ResetColor}");
+        }
+
+        public void OnEvent(BattleEvent e)
+        {
+            if (e == null)
+            {
+                _statusText = $"Turn {BattleEngine.TurnNumber}";
+            }
+            else
+            {
+                string kill = e.IsKill ? " ☠ KILL" : "";
+                string hpText = e.Damage >= 0
+                    ? $"-{e.Damage} HP"
+                    : $"+{Math.Abs(e.Damage)} HP";
+
+                _statusText = $"Turn {BattleEngine.TurnNumber} {e.Attacker} → {e.Target} {hpText}{kill}";
+            }
+
+            DrawStatusBar();
         }
     }
 }

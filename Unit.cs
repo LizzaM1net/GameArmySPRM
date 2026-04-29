@@ -16,7 +16,7 @@ namespace CockroachGame
         public int Position { get; init; }      // 1-based
         public int TurnNumber { get; init; }
         public Random Random { get; init; }
-        public BattleLog Log { get; init; }
+        public BattleEventStream EventStream { get; init; }
     }
 
     [AttributeUsage(AttributeTargets.Class)]
@@ -153,7 +153,7 @@ namespace CockroachGame
             var target = context.Enemies[targetIndex];
             int damage = target.ReceiveDamage(AirAttack);
 
-            context.Log.AddEvent(new BattleEvent
+            context.EventStream.Publish(new BattleEvent
             {
                 Turn = context.TurnNumber,
                 Attacker = context.Self.Name,
@@ -198,7 +198,7 @@ namespace CockroachGame
 
             if (candidates.Count == 0)
             {
-                context.Log.AddEvent(new BattleEvent
+                context.EventStream.Publish(new BattleEvent
                 {
                     Turn = context.TurnNumber,
                     Attacker = context.Self.Name,
@@ -211,7 +211,7 @@ namespace CockroachGame
 
             if (context.Random.NextDouble() > CloneChance)
             {
-                context.Log.AddEvent(new BattleEvent
+                context.EventStream.Publish(new BattleEvent
                 {
                     Turn = context.TurnNumber,
                     Attacker = context.Self.Name,
@@ -227,7 +227,7 @@ namespace CockroachGame
 
             if (clone == null)
             {
-                context.Log.AddEvent(new BattleEvent
+                context.EventStream.Publish(new BattleEvent
                 {
                     Turn = context.TurnNumber,
                     Attacker = context.Self.Name,
@@ -240,7 +240,7 @@ namespace CockroachGame
 
             context.Allies.Insert(selfIndex, clone);
 
-            context.Log.AddEvent(new BattleEvent
+            context.EventStream.Publish(new BattleEvent
             {
                 Turn = context.TurnNumber,
                 Attacker = context.Self.Name,
@@ -308,7 +308,7 @@ namespace CockroachGame
             if (healed <= 0) return;
 
             // Damage отрицательный, чтобы UI мог показать это как лечение
-            context.Log.AddEvent(new BattleEvent
+            context.EventStream.Publish(new BattleEvent
             {
                 Turn = context.TurnNumber,
                 Attacker = context.Self.Name,

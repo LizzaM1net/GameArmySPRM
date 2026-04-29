@@ -13,12 +13,41 @@ namespace CockroachGame
         public bool IsKill { get; set; }
     }
 
-    public class BattleLog
+    public interface BattleEventObserver
+    {
+        public void OnEvent(BattleEvent e);
+    }
+
+    public class BattleEventStream
+    {
+        private readonly List<BattleEventObserver> _observers = new();
+
+        public void Add(BattleEventObserver observer)
+        {
+            if (!_observers.Contains(observer))
+                _observers.Add(observer);
+        }
+
+        public void Remove(BattleEventObserver observer)
+        {
+            _observers.Remove(observer);
+        }
+
+        public void Publish(BattleEvent e)
+        {
+            foreach (var observer in _observers)
+            {
+                observer.OnEvent(e);
+            }
+        }
+    }
+
+    public class BattleLogObserver : BattleEventObserver
     {
         public List<BattleEvent> Events { get; } = new();
         public string EndReason { get; set; }
 
-        public void AddEvent(BattleEvent e)
+        public void OnEvent(BattleEvent e)
         {
             Events.Add(e);
         }
