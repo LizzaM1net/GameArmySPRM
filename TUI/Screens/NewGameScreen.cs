@@ -2,270 +2,85 @@
 
 namespace CockroachGame.TUI.Screens
 {
-    internal class NewGameScreen : Screen
+    internal sealed class NewGameScreen : Screen
     {
-        private static readonly IArmyBuilder[] Builders =
-        {
-            new RandomArmyBuilder(500),
-            new ManualArmyBuilder(500),
-        };
+        private const int ArmyBudget = 500;
 
-        // Public selectors so UserInterface.Select() can activate them
-        public readonly NamedSelector LeftSelector;
-        public readonly NamedSelector RightSelector;
-
-        public int ActiveSide { get; private set; } = 0;   // 0 = A, 1 = B
-        public ISelector ActiveSelector => _manualMode ? _manualUnitSelector : ActiveSide == 0 ? LeftSelector : RightSelector;
-
-        public List<IUnit>? ArmyA { get; private set; }
-        public List<IUnit>? ArmyB { get; private set; }
-        public bool BothArmiesReady => ArmyA != null && ArmyB != null;
-
-        // Layout helpers
-        private int HalfWidth => Width / 2;
-        private int PanelLeft => 2;
-        private int PanelRight => HalfWidth + 2;
-        private int TopY => 5;
-
-        // Visual elements
         private readonly TextView _title;
         private readonly TextView _leftHeader;
         private readonly TextView _rightHeader;
-        private TextView _leftStatus;
-        private TextView _rightStatus;
         private readonly TextView _hint;
 
-        // Manual selector
-        private bool _manualMode = false;
+        private TextView _leftStatus;
+        private TextView _rightStatus;
+
+        private bool _manualMode;
+        private int _activeSide;
         private ManualArmyBuilder? _activeManualBuilder;
         private NamedSelector? _manualUnitSelector;
         private TextView? _manualSelectedView;
         private TextView? _manualProgressBar;
 
-        public NewGameScreen(UserInterface newUi)
-            : base(newUi)
+        public NamedSelector LeftSelector { get; }
+        public NamedSelector RightSelector { get; }
+        public List<IUnit>? ArmyA { get; private set; }
+        public List<IUnit>? ArmyB { get; private set; }
+
+        private int HalfWidth => Width / 2;
+        private int LeftPanelX => 2;
+        private int RightPanelX => HalfWidth + 2;
+        private int TopY => 5;
+        private bool BothArmiesReady => ArmyA is not null && ArmyB is not null;
+
+        private ISelector ActiveSelector =>
+            _manualMode ? _manualUnitSelector! : (_activeSide == 0 ? LeftSelector : RightSelector);
+
+        public NewGameScreen(UserInterface userInterface)
+            : base(userInterface)
         {
-            _title = new(new[] { $"── Create armies ──" });
+            _title = new TextView(new[] { "── Create armies ──" });
             _title.SetPosition((Width - _title.Width) / 2, 1);
 
-            _leftHeader = new(new[]
-            {
-                "Army A",
-            });
-            _leftHeader.SetPosition(PanelLeft + 4, TopY);
+            _leftHeader = new TextView(new[] { "Army A" });
+            _leftHeader.SetPosition(LeftPanelX + 4, TopY);
 
-            _rightHeader = new(new[]
-            {
-                "Army B",
-            });
-            _rightHeader.SetPosition(PanelRight + 4, TopY);
+            _rightHeader = new TextView(new[] { "Army B" });
+            _rightHeader.SetPosition(RightPanelX + 4, TopY);
 
             _leftStatus = BuildStatusView("[ awaiting selection... ]");
             _rightStatus = BuildStatusView("[ awaiting selection... ]");
-            _leftStatus.SetPosition(PanelLeft + 2, TopY + 5);
-            _rightStatus.SetPosition(PanelRight + 2, TopY + 5);
+            _leftStatus.SetPosition(LeftPanelX + 2, TopY + 5);
+            _rightStatus.SetPosition(RightPanelX + 2, TopY + 5);
 
-            var entries = Builders.Select(b => (NamedAction)new ArmyBuildAction(b)).ToArray();
-            LeftSelector = new NamedSelector(entries);
-            RightSelector = new NamedSelector(entries);
-            LeftSelector.SetPosition(PanelLeft + 2, TopY + 2);
-            RightSelector.SetPosition(PanelRight + 2, TopY + 2);
+            LeftSelector = new NamedSelector(CreateBuildActions());
+            LeftSelector.SetPosition(LeftPanelX + 2, TopY + 2);
 
-            _hint = new(new[] { "↑↓ navigate   Enter confirm   Esc back" });
+            RightSelector = new NamedSelector(CreateBuildActions());
+            RightSelector.SetPosition(RightPanelX + 2, TopY + 2);
+
+            _hint = new TextView(new[] { "↑↓ navigate   Enter confirm   Esc back" });
             _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
         }
-
-        // Call after an army is confirmed; updates status text and moves focus
-        public void ConfirmArmy(int side, List<IUnit> army)
-        {
-            string summary = DescribeArmy(army);
-
-            if (side == 0)
-            {
-                ArmyA = army;
-                _leftStatus.Blank();
-                _leftStatus = BuildStatusView(summary);
-                _leftStatus.SetPosition(PanelLeft + 2, TopY + 5);
-                _leftStatus.Draw();
-                ActiveSide = 1;
-            }
-            else
-            {
-                ArmyB = army;
-                _rightStatus.Blank();
-                _rightStatus = BuildStatusView(summary);
-                _rightStatus.SetPosition(PanelRight + 2, TopY + 5);
-                _rightStatus.Draw();
-                ActiveSide = -1;
-            }
-        }
-
-        public void StartManualMode(ManualArmyBuilder builder)
-        {
-            _manualMode = true;
-            _activeManualBuilder = builder;
-            builder.Clear();
-
-            List<UnitType> types = UnitFactory.EnumerateUnits();
-            List<NamedAction> unitEntries = types.Select(x => (NamedAction)new NewUnitAction(x)).ToList();
-            unitEntries.Add(new DoneAction());
-
-            _manualUnitSelector = new NamedSelector(unitEntries.ToArray());
-
-            // Position inside active half
-            int baseX = ActiveSide == 0 ? PanelLeft : PanelRight;
-
-            _manualSelectedView = new TextView(new[] { "[ empty ]" });
-
-            if (ActiveSide == 0)
-            {
-                LeftSelector.Blank();
-                _leftHeader.Blank();
-                _leftStatus.Blank();
-            }
-            else
-            {
-                RightSelector.Blank();
-                _rightHeader.Blank();
-                _rightStatus.Blank();
-            }
-
-            _manualSelectedView.SetPosition(baseX + 2, TopY + 2);
-            _manualUnitSelector.SetPosition(baseX + 2, TopY + _manualSelectedView.Height + 4);
-
-            _manualProgressBar = new TextView(new[] { BuildProgressBar(_activeManualBuilder.CurrentPrice, _activeManualBuilder.MaxPrice) });
-            _manualProgressBar.SetPosition(baseX + 2, TopY + _manualSelectedView.Height + _manualUnitSelector.Height + 6);
-            _manualProgressBar.Draw();
-
-            _manualSelectedView?.Draw();
-            _manualUnitSelector?.Draw();
-            _manualProgressBar?.Draw();
-        }
-
-        public void AddUnit(Unit unit)
-        {
-            if (_manualUnitSelector != null)
-            {
-                if (unit is Warrior) _manualUnitSelector.DefaultPosition = 0;
-                else if (unit is Archer) _manualUnitSelector.DefaultPosition = 1;
-                else if (unit is Wizard) _manualUnitSelector.DefaultPosition = 2;
-                else if (unit is Healer) _manualUnitSelector.DefaultPosition = 3;
-            }
-
-            _activeManualBuilder!.Add(unit);
-            UpdateManualSelectedView();
-        }
-
-        public void FinishManualMode()
-        {
-            _manualMode = false;
-
-            _manualSelectedView?.Blank();
-            _manualUnitSelector?.Blank();
-            _manualProgressBar?.Blank();
-
-            var army = _activeManualBuilder!.Build();
-            ConfirmArmy(ActiveSide, army);
-
-            if (ActiveSide == 0)
-            {
-                LeftSelector.Draw();
-                _leftHeader.Draw();
-                _leftStatus.Draw();
-            }
-            else
-            {
-                RightSelector.Draw();
-                _rightHeader.Draw();
-                _rightStatus.Draw();
-            }
-        }
-
-        private void UpdateManualSelectedView()
-        {
-            var army = _activeManualBuilder!.Build();
-
-            if (army.Count == 0)
-            {
-                _manualSelectedView = new TextView(new[] { "[ empty ]" });
-            }
-            else
-            {
-                var lines = new List<string>();
-
-                string? currentName = null;
-                int count = 0;
-
-                foreach (var unit in army)
-                {
-                    if (currentName == null)
-                    {
-                        currentName = unit.Name;
-                        count = 1;
-                    }
-                    else if (unit.Name == currentName)
-                    {
-                        count++;
-                    }
-                    else
-                    {
-                        lines.Add($"{count}x {currentName}");
-                        currentName = unit.Name;
-                        count = 1;
-                    }
-                }
-
-                // flush last group
-                if (currentName != null)
-                    lines.Add($"{count}x {currentName}");
-
-                _manualSelectedView = new TextView(lines.ToArray());
-            }
-
-            int baseX = ActiveSide == 0 ? PanelLeft : PanelRight;
-
-            _manualSelectedView.SetPosition(baseX + 2, TopY + 2);
-            _manualSelectedView.Draw();
-            _manualUnitSelector!.Blank();
-            _manualUnitSelector.SetPosition(baseX + 2, TopY + _manualSelectedView.Height + 4);
-            _manualUnitSelector.Draw();
-            _manualProgressBar?.Blank();
-            _manualProgressBar = new TextView(new[] { BuildProgressBar(_activeManualBuilder.CurrentPrice, _activeManualBuilder.MaxPrice) });
-            _manualProgressBar.SetPosition(baseX + 2, TopY + _manualSelectedView.Height + _manualUnitSelector.Height + 6);
-            _manualProgressBar.Draw();
-        }
-
-        private static string BuildProgressBar(int current, int max)
-        {
-            int totalBlocks = 20;
-            int filled = (int)Math.Round((double)current / max * totalBlocks);
-            filled = Math.Min(filled, totalBlocks);
-
-            string bar = "[" + new string('█', filled) + new string('-', totalBlocks - filled) + $"] {current} / {max}";
-            return bar;
-        }
-
-        // ── Screen overrides ──────────────────────────────
 
         public override void Draw()
         {
             _title.Draw();
+            _hint.Draw();
+
             if (_manualMode)
             {
                 _manualSelectedView?.Draw();
                 _manualUnitSelector?.Draw();
                 _manualProgressBar?.Draw();
+                return;
             }
-            else
-            {
-                _leftHeader.Draw();
-                _rightHeader.Draw();
-                _leftStatus.Draw();
-                _rightStatus.Draw();
-                LeftSelector.Draw();
-                RightSelector.Draw();
-            }
-            _hint.Draw();
+
+            _leftHeader.Draw();
+            _rightHeader.Draw();
+            _leftStatus.Draw();
+            _rightStatus.Draw();
+            LeftSelector.Draw();
+            RightSelector.Draw();
         }
 
         public override void Blank()
@@ -277,33 +92,10 @@ namespace CockroachGame.TUI.Screens
             _rightStatus.Blank();
             LeftSelector.Blank();
             RightSelector.Blank();
+            _manualSelectedView?.Blank();
+            _manualUnitSelector?.Blank();
+            _manualProgressBar?.Blank();
             _hint.Blank();
-        }
-
-        private void HandleArmyBuild(ArmyBuildAction action)
-        {
-            if (action.Builder is ManualArmyBuilder manual)
-            {
-                StartManualMode(manual);
-                ui.Select(ActiveSelector);
-                return;
-            }
-            else
-            {
-                var army = action.Builder.Build();
-                ConfirmArmy(ActiveSide, army);
-            }
-
-            if (BothArmiesReady)
-                StartFight();
-            else
-                ui.Select(ActiveSelector);
-        }
-
-        void StartFight()
-        {
-            StepByStepBattleEngine engine = new(ArmyA!, ArmyB!);
-            ui.ShowFightScreen(engine);
         }
 
         public override bool ProcessAction(UIAction action)
@@ -315,36 +107,246 @@ namespace CockroachGame.TUI.Screens
                     ui.Select(ui.Menu!.Selector);
                     return true;
 
-                case ArmyBuildAction a:
-                    HandleArmyBuild(a);
+                case ArmyBuildAction buildAction:
+                    HandleArmyBuild(buildAction);
+                    return true;
+
+                case NewUnitAction unitAction:
+                    AddManualUnit(unitAction);
+                    ui.Select(ActiveSelector);
                     return true;
 
                 case DoneAction:
                     FinishManualMode();
-                    if (BothArmiesReady)
-                        StartFight();
-                    else
-                        ui.Select(ActiveSelector);
-                    return true;
-
-                case NewUnitAction a:
-                    AddUnit(a.Type.Create());
-                    ui.Select(ActiveSelector);
                     return true;
             }
+
             return false;
         }
 
-        private static TextView BuildStatusView(string text) =>
-            new(new[] { text });
+        private static NamedAction[] CreateBuildActions()
+        {
+            return new NamedAction[]
+            {
+                new ArmyBuildAction(new RandomArmyBuilder(ArmyBudget)),
+                new ArmyBuildAction(new ManualArmyBuilder(ArmyBudget))
+            };
+        }
+
+        private void HandleArmyBuild(ArmyBuildAction action)
+        {
+            if (action.Builder is ManualArmyBuilder manualBuilder)
+            {
+                StartManualMode(manualBuilder);
+                ui.Select(ActiveSelector);
+                return;
+            }
+
+            ConfirmArmy(_activeSide, action.Builder.Build());
+
+            if (BothArmiesReady)
+            {
+                StartFight();
+            }
+            else
+            {
+                ui.Select(ActiveSelector);
+            }
+        }
+
+        private void StartManualMode(ManualArmyBuilder builder)
+        {
+            _manualMode = true;
+            _activeManualBuilder = builder;
+            _activeManualBuilder.Clear();
+
+            List<NamedAction> actions = UnitFactory
+                .EnumerateUnits()
+                .Select((unitType, index) => (NamedAction)new NewUnitAction(unitType, index))
+                .ToList();
+            actions.Add(new DoneAction());
+
+            _manualUnitSelector = new NamedSelector(actions.ToArray());
+            _manualSelectedView = new TextView(new[] { "[ empty ]" });
+            _manualProgressBar = new TextView(new[] { BuildProgressBar(0, _activeManualBuilder.MaxPrice) });
+
+            HideActiveSidePanel();
+            DrawManualWidgets();
+        }
+
+        private void FinishManualMode()
+        {
+            if (!_manualMode || _activeManualBuilder is null)
+            {
+                return;
+            }
+
+            _manualMode = false;
+            _manualSelectedView?.Blank();
+            _manualUnitSelector?.Blank();
+            _manualProgressBar?.Blank();
+
+            ConfirmArmy(_activeSide, _activeManualBuilder.Build());
+
+            if (BothArmiesReady)
+            {
+                StartFight();
+                return;
+            }
+
+            DrawNormalPanels();
+            ui.Select(ActiveSelector);
+        }
+
+        private void AddManualUnit(NewUnitAction action)
+        {
+            if (_activeManualBuilder is null)
+            {
+                return;
+            }
+
+            bool added = _activeManualBuilder.Add(action.UnitType.Create());
+            if (added && _manualUnitSelector is not null)
+            {
+                _manualUnitSelector.DefaultPosition = action.SelectorIndex;
+            }
+            else if (!added)
+            {
+                Console.Write("\a");
+            }
+
+            UpdateManualWidgets();
+        }
+
+        private void ConfirmArmy(int side, List<IUnit> army)
+        {
+            string summary = DescribeArmy(army);
+
+            if (side == 0)
+            {
+                ArmyA = army;
+                ReplaceStatus(ref _leftStatus, LeftPanelX + 2, TopY + 5, summary);
+                _activeSide = 1;
+            }
+            else
+            {
+                ArmyB = army;
+                ReplaceStatus(ref _rightStatus, RightPanelX + 2, TopY + 5, summary);
+                _activeSide = -1;
+            }
+        }
+
+        private void ReplaceStatus(ref TextView statusView, int x, int y, string text)
+        {
+            statusView.Blank();
+            statusView = BuildStatusView(text);
+            statusView.SetPosition(x, y);
+            statusView.Draw();
+        }
+
+        private void HideActiveSidePanel()
+        {
+            if (_activeSide == 0)
+            {
+                LeftSelector.Blank();
+                _leftHeader.Blank();
+                _leftStatus.Blank();
+            }
+            else
+            {
+                RightSelector.Blank();
+                _rightHeader.Blank();
+                _rightStatus.Blank();
+            }
+        }
+
+        private void DrawNormalPanels()
+        {
+            _leftHeader.Draw();
+            _rightHeader.Draw();
+            _leftStatus.Draw();
+            _rightStatus.Draw();
+            LeftSelector.Draw();
+            RightSelector.Draw();
+        }
+
+        private void UpdateManualWidgets()
+        {
+            if (_manualUnitSelector is null || _activeManualBuilder is null)
+            {
+                return;
+            }
+
+            _manualSelectedView?.Blank();
+            _manualUnitSelector.Blank();
+            _manualProgressBar?.Blank();
+            DrawManualWidgets();
+        }
+
+        private void DrawManualWidgets()
+        {
+            if (_manualUnitSelector is null || _activeManualBuilder is null)
+            {
+                return;
+            }
+
+            int panelX = _activeSide == 0 ? LeftPanelX : RightPanelX;
+            List<IUnit> selectedArmy = _activeManualBuilder.Build();
+
+            _manualSelectedView = new TextView(BuildManualSummaryLines(selectedArmy));
+            _manualSelectedView.SetPosition(panelX + 2, TopY + 2);
+            _manualSelectedView.Draw();
+
+            _manualUnitSelector.SetPosition(panelX + 2, TopY + _manualSelectedView.Height + 4);
+            _manualUnitSelector.Draw();
+
+            string progress = BuildProgressBar(_activeManualBuilder.CurrentPrice, _activeManualBuilder.MaxPrice);
+            _manualProgressBar = new TextView(new[] { progress });
+            _manualProgressBar.SetPosition(panelX + 2, TopY + _manualSelectedView.Height + _manualUnitSelector.Height + 6);
+            _manualProgressBar.Draw();
+        }
+
+        private static string[] BuildManualSummaryLines(List<IUnit> army)
+        {
+            if (army.Count == 0)
+            {
+                return new[] { "[ empty ]" };
+            }
+
+            return army
+                .GroupBy(unit => unit.Name)
+                .Select(group => $"{group.Count()}x {group.Key}")
+                .ToArray();
+        }
+
+        private static string BuildProgressBar(int current, int max)
+        {
+            const int blocks = 20;
+            int filled = (int)Math.Round((double)current / max * blocks);
+            filled = Math.Clamp(filled, 0, blocks);
+
+            return $"[{new string('█', filled)}{new string('-', blocks - filled)}] {current} / {max}";
+        }
+
+        private static TextView BuildStatusView(string text) => new(new[] { text });
 
         private static string DescribeArmy(List<IUnit> army)
         {
-            var groups = army
-                .GroupBy(u => u.Name)
-                .Select(g => $"{g.Count()}x {g.Key}");
-            return "✓ " + string.Join(", ", groups);
+            if (army.Count == 0)
+            {
+                return "✓ empty army";
+            }
+
+            string summary = string.Join(", ", army
+                .GroupBy(unit => unit.Name)
+                .Select(group => $"{group.Count()}x {group.Key}"));
+            return $"✓ {summary}";
+        }
+
+        private void StartFight()
+        {
+            StepByStepBattleEngine engine = new(ArmyA!, ArmyB!);
+            ui.ShowFightScreen(engine);
         }
     }
 }
-

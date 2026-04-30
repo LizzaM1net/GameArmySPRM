@@ -2,12 +2,12 @@
 
 namespace CockroachGame.TUI
 {
-    internal class UserInterface
+    internal sealed class UserInterface
     {
-        private ISelector? ActiveSelector;
-        private readonly IColorTheme ColorTheme;
-
+        private ISelector? _activeSelector;
+        private readonly IColorTheme _colorTheme;
         private Screen? _currentScreen;
+
         public Screen? CurrentScreen
         {
             get => _currentScreen;
@@ -25,49 +25,58 @@ namespace CockroachGame.TUI
 
         public UserInterface(IColorTheme colorTheme)
         {
-            ColorTheme = colorTheme;
+            _colorTheme = colorTheme;
             Console.WriteLine("Resize your window and press Enter");
             _ = Console.ReadLine();
-            Console.Write(ColorTheme.WindowColor + ColorTheme.ResetColor);
+            Console.Write(_colorTheme.WindowColor + _colorTheme.ResetColor);
             Console.Clear();
         }
 
         public UIAction Update()
         {
-            int selectedIndex = ActiveSelector?.DefaultPosition??0;
+            int selectedIndex = _activeSelector?.DefaultPosition ?? 0;
+
             while (true)
             {
-                ActiveSelector?.Draw(selectedIndex);
+                _activeSelector?.Draw(selectedIndex);
                 Thread.Sleep(10);
+
                 ConsoleKey key = Console.ReadKey(true).Key;
                 switch (key)
                 {
                     case ConsoleKey.UpArrow:
-                        if (ActiveSelector != null && selectedIndex > 0)
-                            ActiveSelector.Draw(--selectedIndex);
-                        else Console.Write("\a");
+                        if (_activeSelector is not null && selectedIndex > 0)
+                            _activeSelector.Draw(--selectedIndex);
+                        else
+                            Console.Write("\a");
                         break;
+
                     case ConsoleKey.DownArrow:
-                        if (ActiveSelector != null && selectedIndex < ActiveSelector.Length - 1)
-                            ActiveSelector.Draw(++selectedIndex);
-                        else Console.Write("\a");
+                        if (_activeSelector is not null && selectedIndex < _activeSelector.Length - 1)
+                            _activeSelector.Draw(++selectedIndex);
+                        else
+                            Console.Write("\a");
                         break;
+
                     case ConsoleKey.Enter:
-                        if (CurrentScreen is FightScreen && ActiveSelector == null)
+                        if (CurrentScreen is FightScreen && _activeSelector is null)
                             return new SkipToEndAction();
 
-                        if (ActiveSelector != null)
+                        if (_activeSelector is not null)
                         {
-                            ActiveSelector.Draw(-1);
-                            UIAction action = ActiveSelector[selectedIndex];
-                            ActiveSelector = null;
+                            _activeSelector.Draw(-1);
+                            UIAction action = _activeSelector[selectedIndex];
+                            _activeSelector = null;
                             return action;
                         }
                         break;
+
                     case ConsoleKey.Spacebar:
                         if (CurrentScreen is FightScreen)
                             return new NextAttackAction();
+
                         break;
+
                     case ConsoleKey.Escape:
                         return new EscapeAction();
                 }
@@ -77,7 +86,6 @@ namespace CockroachGame.TUI
         public void ShowMenuScreen()
         {
             Menu ??= new MenuScreen(this);
-
             CurrentScreen = Menu;
         }
 
@@ -89,11 +97,11 @@ namespace CockroachGame.TUI
 
         public void ShowFightScreen(StepByStepBattleEngine engine)
         {
-            Fight = new FightScreen(this, engine, ColorTheme);
+            Fight = new FightScreen(this, engine, _colorTheme);
             CurrentScreen = Fight;
         }
 
-        public void Select(ISelector selector) => ActiveSelector = selector;
+        public void Select(ISelector selector) => _activeSelector = selector;
 
         public static void ResetCursor()
         {
@@ -110,9 +118,8 @@ namespace CockroachGame.TUI
         public static void ClearStatus()
         {
             Console.SetCursorPosition(0, Console.WindowHeight - 1);
-            Console.Write(new String(' ', Console.WindowWidth));
+            Console.Write(new string(' ', Console.WindowWidth));
             ResetCursor();
         }
     }
 }
-

@@ -1,6 +1,6 @@
 ﻿namespace CockroachGame.TUI.Items
 {
-    internal class TextView : InterfaceItem
+    internal sealed class TextView : InterfaceItem
     {
         private string[] _model = Array.Empty<string>();
         public string[] Model
@@ -9,11 +9,7 @@
             set
             {
                 _model = value;
-
-
-                Width = _model.Length != 0 ?
-                    _model.Select(x => x.Length).Max()
-                    : 0;
+                Width = _model.Length == 0 ? 0 : _model.Select(x => x.Length).Max();
                 Height = _model.Length;
             }
         }
@@ -39,4 +35,3 @@
         }
     }
 }
-

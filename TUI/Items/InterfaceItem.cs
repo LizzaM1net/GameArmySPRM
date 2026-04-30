@@ -14,8 +14,6 @@
                 Console.SetCursorPosition(X, Y + i);
                 Console.Out.Write(new string(' ', Width));
             }
-            Console.Out.Flush();
         }
     }
 }
-

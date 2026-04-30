@@ -1,155 +1,61 @@
-﻿using System;
-using static System.Net.Mime.MediaTypeNames;
-
-namespace CockroachGame
+﻿namespace CockroachGame
 {
     public enum StepType { FrontAttack, SpecialAbility }
 
-    public class PendingStep
-    {
-        public int Side;    // 0 = Army A, 1 = Army B
-        public int Index;   // index into the army list
-        public StepType Type;
-    }
+    public readonly record struct PendingStep(int Side, int Index, StepType Type);
 
-    public class StepByStepBattleEngine
+    public sealed class StepByStepBattleEngine
     {
-        public readonly List<IUnit> ArmyA;
-        public readonly List<IUnit> ArmyB;
-
         private readonly Random _random;
         private readonly Queue<PendingStep> _queue = new();
 
-        public readonly BattleEventStream eventStream = new();
-        public readonly BattleLogObserver logObserver = new();
+        public List<IUnit> ArmyA { get; }
+        public List<IUnit> ArmyB { get; }
+        public BattleEventStream EventStream { get; } = new();
+        public BattleLogObserver LogObserver { get; } = new();
         public int TurnNumber { get; set; } = 1;
 
-        // True once both armies have been cleaned up and one is empty
         public bool IsBattleOver => ArmyA.Count == 0 || ArmyB.Count == 0;
-
-        // Queue drained — caller should call FinalizeTurn() on next Space press
         public bool IsQueueEmpty => _queue.Count == 0;
-
-        public PendingStep? PeekNextStep() =>
-            _queue.TryPeek(out var step) ? step : null;
-
-        // ── Construction ───────────────────────────────────────────────────────
 
         public StepByStepBattleEngine(List<IUnit> armyA, List<IUnit> armyB, int seed = 0)
         {
-            eventStream.Add(logObserver);
             ArmyA = armyA;
             ArmyB = armyB;
             _random = seed == 0 ? new Random() : new Random(seed);
+            EventStream.Add(LogObserver);
             BuildTurnQueue();
         }
 
-        // ── Queue building ─────────────────────────────────────────────────────
-
-        private List<IUnit> GetArmy(int side) => side == 0 ? ArmyA : ArmyB;
-        private List<IUnit> GetEnemies(int side) => side == 0 ? ArmyB : ArmyA;
-
-        private UnitContext MakeContext(IUnit unit, List<IUnit> allies, List<IUnit> enemies, int index) =>
-            new()
-            {
-                Self = unit,
-                Allies = allies,
-                Enemies = enemies,
-                Position = index + 1,
-                TurnNumber = TurnNumber,
-                Random = _random,
-                EventStream = eventStream
-            };
-
-        private bool WillUseAbility(IUnit unit, List<IUnit> allies, List<IUnit> enemies, int index)
-        {
-            if (unit is not ISpecialAbility ability) return false;
-            return ability.CanUseAbility(MakeContext(unit, allies, enemies, index));
-        }
-
-        private void BuildTurnQueue()
-        {
-            _queue.Clear();
-
-            if (ArmyA.Count > 0 && ArmyB.Count > 0)
-            {
-                _queue.Enqueue(new PendingStep { Side = 0, Index = 0, Type = StepType.FrontAttack });
-                _queue.Enqueue(new PendingStep { Side = 1, Index = 0, Type = StepType.FrontAttack });
-            }
-
-            int maxLen = Math.Max(ArmyA.Count, ArmyB.Count);
-            for (int i = 1; i < maxLen; i++)
-            {
-                if (i < ArmyA.Count && WillUseAbility(ArmyA[i], ArmyA, ArmyB, i))
-                    _queue.Enqueue(new PendingStep { Side = 0, Index = i, Type = StepType.SpecialAbility });
-
-                if (i < ArmyB.Count && WillUseAbility(ArmyB[i], ArmyB, ArmyA, i))
-                    _queue.Enqueue(new PendingStep { Side = 1, Index = i, Type = StepType.SpecialAbility });
-            }
-        }
+        public PendingStep? PeekNextStep() => _queue.TryPeek(out PendingStep step) ? step : null;
 
         public void ExecuteNextStep()
         {
-            if (!_queue.TryDequeue(out var step)) return;
-
-            var army = GetArmy(step.Side);
-            var enemies = GetEnemies(step.Side);
-
-            if (step.Index >= army.Count) return;
-            var unit = army[step.Index];
-
-            if (step.Type == StepType.FrontAttack)
-            {
-                if (enemies.Count == 0 || !unit.IsAlive || !enemies[0].IsAlive) return;
-
-                int dmg = unit.KickUnit(enemies[0]);
-
-                var evt = new BattleEvent
-                {
-                    Turn = TurnNumber,
-                    Attacker = unit.Name,
-                    Target = enemies[0].Name,
-                    Damage = dmg,
-                    IsKill = !enemies[0].IsAlive
-                };
-                eventStream.Publish(evt);
+            if (!_queue.TryDequeue(out PendingStep step))
                 return;
-            }
-            else // SpecialAbility
+
+            List<IUnit> army = GetArmy(step.Side);
+            if (step.Index >= army.Count)
+                return;
+
+            IUnit unit = army[step.Index];
+            List<IUnit> enemies = GetEnemies(step.Side);
+
+            switch (step.Type)
             {
-                if (unit is ISpecialAbility ability)
-                {
-                    int oldArmyCount = army.Count;
-
-                    ability.UseAbility(MakeContext(unit, army, enemies, step.Index));
-
-                    int delta = army.Count - oldArmyCount;
-                    if (delta != 0)
-                    {
-                        // Wizard вставляет клона ПЕРЕД собой => insertionIndex = step.Index
-                        int insertionIndex = step.Index;
-
-                        var rest = _queue.ToArray();
-                        _queue.Clear();
-
-                        foreach (var s in rest)
-                        {
-                            if (s.Side == step.Side && s.Index >= insertionIndex)
-                                s.Index += delta;
-
-                            _queue.Enqueue(s);
-                        }
-                    }
-                }
+                case StepType.FrontAttack:
+                    ExecuteFrontAttack(unit, enemies);
+                    break;
+                case StepType.SpecialAbility:
+                    ExecuteSpecialAbility(step, unit, army, enemies);
+                    break;
             }
-
-            return;
         }
 
         public void FinalizeTurn()
         {
-            ArmyA.RemoveAll(u => !u.IsAlive);
-            ArmyB.RemoveAll(u => !u.IsAlive);
+            ArmyA.RemoveAll(unit => !unit.IsAlive);
+            ArmyB.RemoveAll(unit => !unit.IsAlive);
             TurnNumber++;
 
             if (!IsBattleOver)
@@ -162,9 +68,115 @@ namespace CockroachGame
             {
                 while (!IsQueueEmpty)
                     ExecuteNextStep();
+
                 FinalizeTurn();
+            }
+        }
+
+        public void RebuildTurnQueue()
+        {
+            if (IsBattleOver)
+            {
+                _queue.Clear();
+                return;
+            }
+
+            BuildTurnQueue();
+        }
+
+        private List<IUnit> GetArmy(int side) => side == 0 ? ArmyA : ArmyB;
+        private List<IUnit> GetEnemies(int side) => side == 0 ? ArmyB : ArmyA;
+
+        private UnitContext CreateContext(IUnit unit, List<IUnit> allies, List<IUnit> enemies, int index)
+        {
+            return new UnitContext
+            {
+                Self = unit,
+                Allies = allies,
+                Enemies = enemies,
+                Position = index + 1,
+                TurnNumber = TurnNumber,
+                Random = _random,
+                EventStream = EventStream
+            };
+        }
+
+        private void BuildTurnQueue()
+        {
+            _queue.Clear();
+
+            if (ArmyA.Count > 0 && ArmyB.Count > 0)
+            {
+                _queue.Enqueue(new PendingStep(0, 0, StepType.FrontAttack));
+                _queue.Enqueue(new PendingStep(1, 0, StepType.FrontAttack));
+            }
+
+            int maxLength = Math.Max(ArmyA.Count, ArmyB.Count);
+            for (int i = 1; i < maxLength; i++)
+            {
+                if (i < ArmyA.Count && WillUseAbility(ArmyA[i], ArmyA, ArmyB, i))
+                    _queue.Enqueue(new PendingStep(0, i, StepType.SpecialAbility));
+
+                if (i < ArmyB.Count && WillUseAbility(ArmyB[i], ArmyB, ArmyA, i))
+                    _queue.Enqueue(new PendingStep(1, i, StepType.SpecialAbility));
+            }
+        }
+
+        private bool WillUseAbility(IUnit unit, List<IUnit> allies, List<IUnit> enemies, int index)
+        {
+            return unit is ISpecialAbility ability && ability.CanUseAbility(CreateContext(unit, allies, enemies, index));
+        }
+
+        private void ExecuteFrontAttack(IUnit attacker, List<IUnit> enemies)
+        {
+            if (!attacker.IsAlive || enemies.Count == 0 || !enemies[0].IsAlive)
+                return;
+
+            IUnit target = enemies[0];
+            int damage = attacker.KickUnit(target);
+
+            EventStream.Publish(new BattleEvent
+            {
+                Turn = TurnNumber,
+                Attacker = attacker.Name,
+                Target = target.Name,
+                Damage = damage,
+                IsKill = !target.IsAlive
+            });
+        }
+
+        private void ExecuteSpecialAbility(PendingStep step, IUnit unit, List<IUnit> allies, List<IUnit> enemies)
+        {
+            if (unit is not ISpecialAbility ability)
+            {
+                return;
+            }
+
+            int oldCount = allies.Count;
+            ability.UseAbility(CreateContext(unit, allies, enemies, step.Index));
+            int delta = allies.Count - oldCount;
+
+            if (delta != 0)
+            {
+                ShiftQueuedIndexes(step.Side, step.Index, delta);
+            }
+        }
+
+        private void ShiftQueuedIndexes(int side, int insertionIndex, int delta)
+        {
+            PendingStep[] pending = _queue.ToArray();
+            _queue.Clear();
+
+            foreach (PendingStep step in pending)
+            {
+                PendingStep shifted = step;
+                if (step.Side == side && step.Index >= insertionIndex)
+                {
+                    shifted = step with { Index = step.Index + delta };
+                }
+
+                _queue.Enqueue(shifted);
             }
         }
     }
 }
-

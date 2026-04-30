@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Collections.Concurrent;
+using System.Reflection;
 
 namespace CockroachGame
 {
@@ -8,19 +9,19 @@ namespace CockroachGame
         void UseAbility(UnitContext context);
     }
 
-    public class UnitContext
+    public sealed class UnitContext
     {
-        public IUnit Self { get; init; }
-        public List<IUnit> Allies { get; init; }
-        public List<IUnit> Enemies { get; init; }
-        public int Position { get; init; }      // 1-based
-        public int TurnNumber { get; init; }
-        public Random Random { get; init; }
-        public BattleEventStream EventStream { get; init; }
+        public required IUnit Self { get; init; }
+        public required List<IUnit> Allies { get; init; }
+        public required List<IUnit> Enemies { get; init; }
+        public required int Position { get; init; }
+        public required int TurnNumber { get; init; }
+        public required Random Random { get; init; }
+        public required BattleEventStream EventStream { get; init; }
     }
 
     [AttributeUsage(AttributeTargets.Class)]
-    public class UnitInfoAttribute : Attribute
+    public sealed class UnitInfoAttribute : Attribute
     {
         public string Name { get; }
         public int Price { get; }
@@ -34,102 +35,104 @@ namespace CockroachGame
 
     public interface IUnit
     {
-        public string Name { get; }
-        public int Price { get; }
-        public int MaxHP { get; }
-        public int HP { get; set; }
-        public bool IsAlive { get; }
-        public int ReceiveDamage(int damage);
-        public int KickUnit(IUnit target);
-        public int Heal(int amount);
+        string Name { get; }
+        int Price { get; }
+        int MaxHP { get; }
+        int HP { get; set; }
+        bool IsAlive { get; }
+        int ReceiveDamage(int damage);
+        int KickUnit(IUnit target);
+        int Heal(int amount);
     }
 
-    public interface ICanBeCloned : IUnit {
-        public ICanBeCloned Clone();
+    public interface ICloneableUnit : IUnit
+    {
+        IUnit Clone();
     }
 
-    // Флажок: кого вообще можно лечить
     public interface ICanBeHealed : IUnit { }
 
     public abstract class Unit : IUnit
     {
-        public string Name => GetType().GetCustomAttribute<UnitInfoAttribute>()!.Name;
-        public int Price => GetType().GetCustomAttribute<UnitInfoAttribute>()!.Price;
+        private static readonly ConcurrentDictionary<Type, UnitInfoAttribute> InfoCache = new();
+        private readonly UnitInfoAttribute _info;
+
+        public string Name => _info.Name;
+        public int Price => _info.Price;
         public abstract int MaxHP { get; }
         public int HP { get; set; }
         public abstract int Attack { get; }
         public abstract int Defence { get; }
-
         public bool IsAlive => HP > 0;
 
-        public Unit()
+        protected Unit()
         {
+            _info = GetInfo(GetType());
             HP = MaxHP;
         }
 
         public int ReceiveDamage(int damage)
         {
-            damage -= Defence;
-            if (damage <= 0) return 0;
+            int effectiveDamage = damage - Defence;
+            if (effectiveDamage <= 0)
+            {
+                return 0;
+            }
 
-            HP -= damage;
-            if (HP < 0) HP = 0;
-            return damage;
+            HP = Math.Max(0, HP - effectiveDamage);
+            return effectiveDamage;
         }
 
-        public int KickUnit(IUnit target)
-        {
-            return target.ReceiveDamage(Attack);
-        }
+        public int KickUnit(IUnit target) => target.ReceiveDamage(Attack);
 
         public int Heal(int amount)
         {
-            if (amount <= 0 || !IsAlive) return 0;
+            if (amount <= 0 || !IsAlive)
+            {
+                return 0;
+            }
 
             int before = HP;
             HP = Math.Min(MaxHP, HP + amount);
             return HP - before;
         }
+
+        private static UnitInfoAttribute GetInfo(Type type)
+        {
+            return InfoCache.GetOrAdd(type, static unitType =>
+                unitType.GetCustomAttribute<UnitInfoAttribute>()
+                ?? throw new InvalidOperationException($"Unit type '{unitType.Name}' is missing UnitInfoAttribute."));
+        }
     }
 
     [UnitInfo("Warrior", 100)]
-    public class Warrior : Unit, ICanBeCloned, ICanBeHealed
+    public sealed class Warrior : Unit, ICloneableUnit, ICanBeHealed
     {
         public override int MaxHP => 120;
         public override int Attack => 25;
         public override int Defence => 10;
 
-        public ICanBeCloned Clone()
-        {
-            Warrior newUnit = new Warrior();
-            newUnit.HP = HP;
-            return newUnit;
-        }
+        public IUnit Clone() => new Warrior { HP = HP };
     }
 
     [UnitInfo("Giant", 130)]
-    public class Giant : Unit, ICanBeCloned, ICanBeHealed
+    public sealed class Giant : Unit, ICloneableUnit, ICanBeHealed
     {
         public override int MaxHP => 300;
         public override int Attack => 25;
         public override int Defence => 10;
 
-        public ICanBeCloned Clone()
-        {
-            Giant newUnit = new Giant();
-            newUnit.HP = HP;
-            return newUnit;
-        }
+        public IUnit Clone() => new Giant { HP = HP };
     }
 
     [UnitInfo("Archer", 120)]
-    public class Archer : Unit, ISpecialAbility, ICanBeCloned, ICanBeHealed
+    public sealed class Archer : Unit, ISpecialAbility, ICloneableUnit, ICanBeHealed
     {
         public override int MaxHP => 40;
         public override int Attack => 10;
         public override int Defence => 5;
 
-        public int AirAttack => 30;
+        private const int AirAttack = 30;
 
         public bool CanUseAbility(UnitContext context)
         {
@@ -139,18 +142,23 @@ namespace CockroachGame
         public void UseAbility(UnitContext context)
         {
             int position = context.Position;
-
             int minRange = Math.Max(1, position);
             int maxRange = Math.Min(5, position + 3);
 
-            if (minRange > maxRange) return;
+            if (minRange > maxRange)
+            {
+                return;
+            }
 
             int distance = context.Random.Next(minRange, maxRange + 1);
             int targetIndex = distance - 1;
 
-            if (targetIndex >= context.Enemies.Count) return;
+            if (targetIndex >= context.Enemies.Count)
+            {
+                return;
+            }
 
-            var target = context.Enemies[targetIndex];
+            IUnit target = context.Enemies[targetIndex];
             int damage = target.ReceiveDamage(AirAttack);
 
             context.EventStream.Publish(new BattleEvent
@@ -159,33 +167,29 @@ namespace CockroachGame
                 Attacker = context.Self.Name,
                 Target = target.Name,
                 Damage = damage,
-                IsKill = !target.IsAlive,
+                IsKill = !target.IsAlive
             });
         }
 
-        public ICanBeCloned Clone()
-        {
-            Archer newUnit = new Archer();
-            newUnit.HP = HP;
-            return newUnit;
-        }
+        public IUnit Clone() => new Archer { HP = HP };
     }
 
     [UnitInfo("Wizard", 180)]
-    public class Wizard : Unit, ISpecialAbility
+    public sealed class Wizard : Unit, ISpecialAbility
     {
         public override int MaxHP => 55;
         public override int Attack => 6;
         public override int Defence => 4;
-        
-        public int CloneRange => 2;
-        public double CloneChance => 0.35;
+
+        private const int CloneRange = 2;
+        private const double CloneChance = 0.35;
 
         public bool CanUseAbility(UnitContext context)
         {
-            if (!context.Self.IsAlive) return false;
-            if (context.TurnNumber < 2) return false;
-            if (context.Allies.Count <= 1) return false;
+            if (!context.Self.IsAlive || context.TurnNumber < 2 || context.Allies.Count <= 1)
+            {
+                return false;
+            }
 
             int selfIndex = context.Position - 1;
             return GetCloneCandidates(context.Allies, selfIndex).Count > 0;
@@ -194,103 +198,79 @@ namespace CockroachGame
         public void UseAbility(UnitContext context)
         {
             int selfIndex = context.Position - 1;
-            var candidates = GetCloneCandidates(context.Allies, selfIndex);
+            List<ICloneableUnit> candidates = GetCloneCandidates(context.Allies, selfIndex);
 
             if (candidates.Count == 0)
             {
-                context.EventStream.Publish(new BattleEvent
-                {
-                    Turn = context.TurnNumber,
-                    Attacker = context.Self.Name,
-                    Target = "no clone targets",
-                    Damage = 0,
-                    IsKill = false
-                });
+                PublishStatus(context, "no clone targets");
                 return;
             }
 
             if (context.Random.NextDouble() > CloneChance)
             {
-                context.EventStream.Publish(new BattleEvent
-                {
-                    Turn = context.TurnNumber,
-                    Attacker = context.Self.Name,
-                    Target = "clone failed",
-                    Damage = 0,
-                    IsKill = false
-                });
+                PublishStatus(context, "clone failed");
                 return;
             }
 
-            var source = candidates[context.Random.Next(candidates.Count)];
+            ICloneableUnit source = candidates[context.Random.Next(candidates.Count)];
             IUnit clone = source.Clone();
-
-            if (clone == null)
-            {
-                context.EventStream.Publish(new BattleEvent
-                {
-                    Turn = context.TurnNumber,
-                    Attacker = context.Self.Name,
-                    Target = "clone unsupported",
-                    Damage = 0,
-                    IsKill = false
-                });
-                return;
-            }
-
             context.Allies.Insert(selfIndex, clone);
 
-            context.EventStream.Publish(new BattleEvent
-            {
-                Turn = context.TurnNumber,
-                Attacker = context.Self.Name,
-                Target = $"cloned {source.Name}",
-                Damage = 0,
-                IsKill = false
-            });
+            PublishStatus(context, $"cloned {source.Name}");
         }
 
-        private List<ICanBeCloned> GetCloneCandidates(List<IUnit> allies, int selfIndex)
+        private static List<ICloneableUnit> GetCloneCandidates(List<IUnit> allies, int selfIndex)
         {
             int left = Math.Max(0, selfIndex - CloneRange);
             int right = Math.Min(allies.Count - 1, selfIndex + CloneRange);
+            List<ICloneableUnit> list = new();
 
-            var list = new List<ICanBeCloned>();
-
-            for (int i = left; i <= right; i++)
+            for (int index = left; index <= right; index++)
             {
-                if (i == selfIndex) continue;
+                if (index == selfIndex)
+                {
+                    continue;
+                }
 
-                var u = allies[i];
-                if (!u.IsAlive) continue;
-                if (u is Wizard) continue;
-                if (u is Healer) continue;
-
-                if (u is ICanBeCloned clonable)
-                    list.Add(clonable);
+                IUnit unit = allies[index];
+                if (unit.IsAlive && unit is ICloneableUnit cloneable)
+                {
+                    list.Add(cloneable);
+                }
             }
 
             return list;
         }
+
+        private static void PublishStatus(UnitContext context, string target)
+        {
+            context.EventStream.Publish(new BattleEvent
+            {
+                Turn = context.TurnNumber,
+                Attacker = context.Self.Name,
+                Target = target,
+                Damage = 0,
+                IsKill = false
+            });
+        }
     }
 
     [UnitInfo("Healer", 130)]
-    public class Healer : Unit, ISpecialAbility
+    public sealed class Healer : Unit, ISpecialAbility
     {
         public override int MaxHP => 70;
         public override int Attack => 6;
         public override int Defence => 6;
 
-        public int HealPower => 25;
-        public int HealRange => 2;
+        private const int HealPower = 25;
+        private const int HealRange = 2;
 
         public bool CanUseAbility(UnitContext context)
         {
-            if (!context.Self.IsAlive) return false;
-
-            // На всякий случай дублируем правило:
-            // если стоит первым, способность не использует
-            if (context.Position == 1) return false;
+            if (!context.Self.IsAlive || context.Position == 1)
+            {
+                return false;
+            }
 
             int selfIndex = context.Position - 1;
             return GetHealCandidates(context.Allies, selfIndex).Count > 0;
@@ -299,15 +279,19 @@ namespace CockroachGame
         public void UseAbility(UnitContext context)
         {
             int selfIndex = context.Position - 1;
-            var candidates = GetHealCandidates(context.Allies, selfIndex);
+            List<ICanBeHealed> candidates = GetHealCandidates(context.Allies, selfIndex);
+            if (candidates.Count == 0)
+            {
+                return;
+            }
 
-            if (candidates.Count == 0) return;
-
-            var target = candidates[context.Random.Next(candidates.Count)];
+            ICanBeHealed target = candidates[context.Random.Next(candidates.Count)];
             int healed = target.Heal(HealPower);
-            if (healed <= 0) return;
+            if (healed <= 0)
+            {
+                return;
+            }
 
-            // Damage отрицательный, чтобы UI мог показать это как лечение
             context.EventStream.Publish(new BattleEvent
             {
                 Turn = context.TurnNumber,
@@ -318,24 +302,24 @@ namespace CockroachGame
             });
         }
 
-        private List<IUnit> GetHealCandidates(List<IUnit> allies, int selfIndex)
+        private static List<ICanBeHealed> GetHealCandidates(List<IUnit> allies, int selfIndex)
         {
             int left = Math.Max(0, selfIndex - HealRange);
             int right = Math.Min(allies.Count - 1, selfIndex + HealRange);
+            List<ICanBeHealed> list = new();
 
-            var list = new List<IUnit>();
-
-            for (int i = left; i <= right; i++)
+            for (int index = left; index <= right; index++)
             {
-                if (i == selfIndex) continue; // себя лечить нельзя
+                if (index == selfIndex)
+                {
+                    continue;
+                }
 
-                var u = allies[i];
-                if (!u.IsAlive) continue;
-
-                // Лечим только тех, у кого есть флажок ICanBeHealed
-                // => Wizard, Healer и "тяжёлые" без этого флажка лечиться не будут
-                if (u is ICanBeHealed && u.HP < u.MaxHP)
-                    list.Add((ICanBeHealed)u);
+                IUnit unit = allies[index];
+                if (unit.IsAlive && unit is ICanBeHealed healed && healed.HP < healed.MaxHP)
+                {
+                    list.Add(healed);
+                }
             }
 
             return list;

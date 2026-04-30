@@ -1,6 +1,6 @@
 ﻿namespace CockroachGame.TUI.Items
 {
-    internal class NamedSelector : InterfaceItem, ISelector
+    internal sealed class NamedSelector : InterfaceItem, ISelector
     {
         private NamedAction[] _model = Array.Empty<NamedAction>();
         public NamedAction[] Model
@@ -12,6 +12,7 @@
 
                 Width = _model.Length == 0 ? 0 : _model.Select(x => x.Name.Length).Max() + 2;
                 Height = _model.Length;
+                DefaultPosition = _model.Length == 0 ? 0 : Math.Clamp(DefaultPosition, 0, _model.Length - 1);
             }
         }
 
@@ -25,7 +26,7 @@
             Model = model;
         }
 
-        public NamedSelector() {}
+        public NamedSelector() { }
 
         public void SetPosition(int x, int y)
         {
@@ -53,4 +54,3 @@
         }
     }
 }
-

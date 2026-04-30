@@ -4,88 +4,77 @@
     {
         string DisplayName { get; }
         int MaxPrice { get; set; }
-
         List<IUnit> Build();
     }
 
-    public class RandomArmyBuilder : IArmyBuilder
+    public sealed class RandomArmyBuilder : IArmyBuilder
     {
-        private static readonly Random _rng = new();
+        private static readonly Random Rng = new();
 
         public string DisplayName => "Create random";
         public int MaxPrice { get; set; }
-
-        public UnitFactory Factory;
 
         public RandomArmyBuilder(int maxPrice)
         {
             MaxPrice = maxPrice;
         }
+
         public List<IUnit> Build()
         {
-
-            var army = new List<IUnit>();
+            List<IUnit> army = new();
             int remainingPrice = MaxPrice;
+            IReadOnlyList<UnitType> allTypes = UnitFactory.EnumerateUnits();
 
-            var types = UnitFactory.EnumerateUnits();
-
-            // Randomly try to add units while we have budget
-            while (types.Count > 0)
+            while (true)
             {
-                UnitType type = types[_rng.Next(types.Count)];
+                UnitType[] affordable = allTypes
+                    .Where(type => type.Price <= remainingPrice)
+                    .ToArray();
 
-                if (type.Price <= remainingPrice)
+                if (affordable.Length == 0)
                 {
-                    Unit unit = type.Create();
-                    army.Add(unit);
-                    remainingPrice -= unit.Price;
+                    return army;
                 }
 
-                if (type.Price > remainingPrice)
-                {
-                    types.Remove(type);
-                }
+                UnitType picked = affordable[Rng.Next(affordable.Length)];
+                army.Add(picked.Create());
+                remainingPrice -= picked.Price;
             }
-
-            return army;
         }
     }
 
-    public class ManualArmyBuilder : IArmyBuilder
+    public sealed class ManualArmyBuilder : IArmyBuilder
     {
-        private readonly List<Unit> _selected = new();
+        private readonly List<IUnit> _selected = new();
+        private int _selectedPrice;
 
         public string DisplayName => "Create manually";
         public int MaxPrice { get; set; }
-        public int CurrentPrice => _selected.Sum(u => u.Price);
-
-        public UnitFactory Factory;
+        public int CurrentPrice => _selectedPrice;
 
         public ManualArmyBuilder(int maxPrice)
         {
             MaxPrice = maxPrice;
         }
 
-        public bool Add(Unit unit)
+        public bool Add(IUnit unit)
         {
-            if (CurrentPrice + unit.Price <= MaxPrice)
+            if (CurrentPrice + unit.Price > MaxPrice)
             {
-                _selected.Add(unit);
-                return true;
+                return false;
             }
 
-            return false;
+            _selected.Add(unit);
+            _selectedPrice += unit.Price;
+            return true;
         }
 
-        public List<IUnit> Build()
-        {
-            return new List<IUnit>(_selected);
-        }
+        public List<IUnit> Build() => _selected.ToList();
 
         public void Clear()
         {
             _selected.Clear();
+            _selectedPrice = 0;
         }
     }
 }
-

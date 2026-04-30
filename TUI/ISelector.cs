@@ -2,10 +2,9 @@
 {
     internal interface ISelector
     {
-        public void Draw(int selected = -1);
-        public int Length { get; }
-        public UIAction this[int index] { get; }
-        public int DefaultPosition => 0;
+        void Draw(int selected = -1);
+        int Length { get; }
+        UIAction this[int index] { get; }
+        int DefaultPosition { get; set; }
     }
 }
-

@@ -1,182 +1,151 @@
-﻿using System;
-
-namespace CockroachGame.TUI
+﻿namespace CockroachGame.TUI
 {
     public interface IColorTheme
     {
-        public string Name { get; }
-        public int    ColorCount { get; }
-        public string GetForegroundColor(int index);
-        public string GetBackgroundColor(int index);
-        public string GetColorName(int index);
-        public string ResetColor { get; }
-        public string WindowColor { get; }
-
-        public string BoldFormat => String.Empty;
-        public string DimFormat => String.Empty;
-        public string ItalicFormat => String.Empty;
-        public string UnderlineFormat => String.Empty;
-        public string StrikethroughFormat => String.Empty;
+        string Name { get; }
+        int ColorCount { get; }
+        string GetForegroundColor(int index);
+        string GetBackgroundColor(int index);
+        string GetColorName(int index);
+        string ResetColor { get; }
+        string WindowColor { get; }
+        string BoldFormat { get; }
+        string DimFormat { get; }
+        string ItalicFormat { get; }
+        string UnderlineFormat { get; }
+        string StrikethroughFormat { get; }
     }
 
-    internal class AnsiColorTheme : IColorTheme
+    internal sealed class AnsiColorTheme : IColorTheme
     {
-        private struct Color
+        private readonly record struct ColorEntry(string Name, string Foreground, string Background);
+
+        private static readonly ColorEntry[] Colors =
         {
-            public string Name;
-            public string Foreground;
-            public string Background;
+            new("Red", "\x1b[91m", "\x1b[101m"),
+            new("Green", "\x1b[92m", "\x1b[102m"),
+            new("Yellow", "\x1b[93m", "\x1b[103m"),
+            new("Blue", "\x1b[94m", "\x1b[104m"),
+            new("Violet", "\x1b[95m", "\x1b[105m"),
+            new("Cyan", "\x1b[96m", "\x1b[106m")
         };
 
         public string Name => "Ansi";
         public int ColorCount => Colors.Length;
-
-        public string GetForegroundColor(int index)
-        {
-            return Colors[index].Foreground;
-        }
-
-        public string GetBackgroundColor(int index)
-        {
-            return Colors[index].Background;
-        }
-
-        public string GetColorName(int index)
-        {
-            return Colors[index].Name;
-        }
-
         public string ResetColor => "\x1b[0m";
-        public string WindowColor => "";
+        public string WindowColor => string.Empty;
+        public string BoldFormat => "\x1b[1m";
+        public string DimFormat => "\x1b[2m";
+        public string ItalicFormat => "\x1b[3m";
+        public string UnderlineFormat => "\x1b[4m";
+        public string StrikethroughFormat => "\x1b[9m";
 
-        private readonly Color[] Colors =
-        {
-            new Color { Name = "Red", Foreground = "\x1b[91m", Background = "\x1b[101m" },
-            new Color { Name = "Green", Foreground = "\x1b[92m", Background = "\x1b[102m" },
-            new Color { Name = "Yellow", Foreground = "\x1b[93m", Background = "\x1b[103m" },
-            new Color { Name = "Blue", Foreground = "\x1b[94m", Background = "\x1b[103m" },
-            new Color { Name = "Violet", Foreground = "\x1b[95m", Background = "\x1b[104m" },
-            new Color { Name = "Cyan", Foreground = "\x1b[96m", Background = "\x1b[105m" },
-        };
+        public string GetForegroundColor(int index) => Colors[index].Foreground;
+
+        public string GetBackgroundColor(int index) => Colors[index].Background;
+
+        public string GetColorName(int index) => Colors[index].Name;
     }
 
-    internal class FullColorTheme : IColorTheme
+    internal abstract class FullColorTheme : IColorTheme
     {
-        public virtual string Name => "Some FullColor theme";
-
-        protected struct Color
+        protected readonly record struct ColorEntry(string Name, int Red, int Green, int Blue)
         {
-            public string Name;
-            public int Red;
-            public int Green;
-            public int Blue;
+            public string Foreground => $"\x1b[38;2;{Red};{Green};{Blue}m";
+            public string Background => $"\x1b[48;2;{Red};{Green};{Blue}m";
+            public string Window => $"\x1b]Ph{Red:X2}{Green:X2}{Blue:X2}";
+        }
 
-            public readonly string Foreground => $"\x1b[38;2;{Red};{Green};{Blue}m";
-            public readonly string Background => $"\x1b[48;2;{Red};{Green};{Blue}m";
-            public readonly string Window => $"\x1b]Ph{Red:X2}{Green:X2}{Blue:X2}";
-        };
+        protected abstract ColorEntry[] Colors { get; }
+        protected abstract ColorEntry TextColor { get; }
+        protected abstract ColorEntry BackgroundColor { get; }
 
+        public abstract string Name { get; }
         public int ColorCount => Colors.Length;
-
-        public string GetForegroundColor(int index)
-        {
-            return Colors[index].Foreground;
-        }
-
-        public string GetBackgroundColor(int index)
-        {
-            return Colors[index].Background;
-        }
-
-        public string GetColorName(int index)
-        {
-            return Colors[index].Name;
-        }
-
         public string ResetColor => "\x1b[0m" + TextColor.Foreground + BackgroundColor.Background;
         public string WindowColor => BackgroundColor.Window;
+        public string BoldFormat => "\x1b[1m";
+        public string DimFormat => "\x1b[2m";
+        public string ItalicFormat => "\x1b[3m";
+        public string UnderlineFormat => "\x1b[4m";
+        public string StrikethroughFormat => "\x1b[9m";
 
-        protected virtual Color[] Colors { get; } = Array.Empty<Color>();
-        protected virtual Color TextColor { get; }
-        protected virtual Color BackgroundColor { get; }
+        public string GetForegroundColor(int index) => Colors[index].Foreground;
 
-        public string Bold => "\x1b[1m";
-        public string Dim => "\x1b[2m";
-        public string Italic => "\x1b[3m";
-        public string Underline => "\x1b[4m";
-        public string Strikethrough => "\x1b[9m";
+        public string GetBackgroundColor(int index) => Colors[index].Background;
+
+        public string GetColorName(int index) => Colors[index].Name;
     }
 
-    internal class TokyoNightTheme : FullColorTheme
+    internal sealed class TokyoNightTheme : FullColorTheme
     {
+        private static readonly ColorEntry[] Palette =
+        {
+            new("Blue", 0x7a, 0xa2, 0xf7),
+            new("Green", 0x9e, 0xce, 0x6a),
+            new("Magenta", 0xbb, 0x9a, 0xf7),
+            new("Orange", 0xff, 0x9e, 0x64),
+            new("Red", 0xf7, 0x76, 0x8e),
+            new("Yellow", 0xe0, 0xaf, 0x68)
+        };
+
         public override string Name => "Tokyo Night";
-
-        protected override Color[] Colors { get; } = new Color[]
-        {
-            new Color { Name = "Blue",    Red = 0x7a, Green = 0xa2, Blue = 0xf7 },
-            new Color { Name = "Green",   Red = 0x9e, Green = 0xce, Blue = 0x6a },
-            new Color { Name = "Magenta", Red = 0xbb, Green = 0x9a, Blue = 0xf7 },
-            new Color { Name = "Orange",  Red = 0xff, Green = 0x9e, Blue = 0x64 },
-            new Color { Name = "Red",     Red = 0xf7, Green = 0x76, Blue = 0x8e },
-            new Color { Name = "Yellow",  Red = 0xe0, Green = 0xaf, Blue = 0x68 },
-        };
-
-        protected override Color TextColor { get; } = new() { Name = "fg", Red = 0xc0, Green = 0xca, Blue = 0xf5 };
-        protected override Color BackgroundColor { get; } = new() { Name = "bg", Red = 0x1a, Green = 0x1b, Blue = 0x2b };
+        protected override ColorEntry[] Colors => Palette;
+        protected override ColorEntry TextColor => new("fg", 0xc0, 0xca, 0xf5);
+        protected override ColorEntry BackgroundColor => new("bg", 0x1a, 0x1b, 0x2b);
     }
 
-    internal class TokyoDayTheme : FullColorTheme
+    internal sealed class TokyoDayTheme : FullColorTheme
     {
+        private static readonly ColorEntry[] Palette =
+        {
+            new("Blue", 0x82, 0xaa, 0xff),
+            new("Green", 0xc3, 0xe8, 0x8d),
+            new("Magenta", 0xc0, 0x99, 0xff),
+            new("Orange", 0xff, 0x96, 0x6c),
+            new("Red", 0xff, 0x75, 0x7f),
+            new("Yellow", 0xff, 0xc7, 0x77)
+        };
+
         public override string Name => "Tokyo Day";
-
-        protected override Color[] Colors { get; } = new Color[]
-        {
-            new Color { Name = "Blue",    Red = 0x82, Green = 0xaa, Blue = 0xff },
-            new Color { Name = "Green",   Red = 0xc3, Green = 0xe8, Blue = 0x8d },
-            new Color { Name = "Magenta", Red = 0xc0, Green = 0x99, Blue = 0xff },
-            new Color { Name = "Orange",  Red = 0xff, Green = 0x96, Blue = 0x6c },
-            new Color { Name = "Red",     Red = 0xff, Green = 0x75, Blue = 0x7f },
-            new Color { Name = "Yellow",  Red = 0xff, Green = 0xc7, Blue = 0x77 },
-        };
-
-        protected override Color TextColor { get; } = new() { Name = "fg", Red = 0x37, Green = 0x60, Blue = 0x9f };
-        protected override Color BackgroundColor { get; } = new() { Name = "bg", Red = 0xf1, Green = 0xf2, Blue = 0xf7 };
+        protected override ColorEntry[] Colors => Palette;
+        protected override ColorEntry TextColor => new("fg", 0x37, 0x60, 0x9f);
+        protected override ColorEntry BackgroundColor => new("bg", 0xf1, 0xf2, 0xf7);
     }
 
-    internal class TokyoMoonTheme : FullColorTheme
+    internal sealed class TokyoMoonTheme : FullColorTheme
     {
+        private static readonly ColorEntry[] Palette =
+        {
+            new("Blue", 0x82, 0xaa, 0xff),
+            new("Green", 0xc3, 0xe8, 0x8d),
+            new("Magenta", 0xc0, 0x99, 0xff),
+            new("Orange", 0xff, 0x96, 0x6c),
+            new("Red", 0xff, 0x75, 0x7f),
+            new("Yellow", 0xff, 0xc7, 0x77)
+        };
+
         public override string Name => "Tokyo Moon";
-
-        protected override Color[] Colors { get; } = new Color[]
-        {
-            new Color { Name = "Blue",    Red = 0x82, Green = 0xaa, Blue = 0xff },
-            new Color { Name = "Green",   Red = 0xc3, Green = 0xe8, Blue = 0x8d },
-            new Color { Name = "Magenta", Red = 0xc0, Green = 0x99, Blue = 0xff },
-            new Color { Name = "Orange",  Red = 0xff, Green = 0x96, Blue = 0x6c },
-            new Color { Name = "Red",     Red = 0xff, Green = 0x75, Blue = 0x7f },
-            new Color { Name = "Yellow",  Red = 0xff, Green = 0xc7, Blue = 0x77 },
-        };
-
-        protected override Color TextColor { get; } = new() { Name = "fg", Red = 0xc8, Green = 0xd3, Blue = 0xf5 };
-        protected override Color BackgroundColor { get; } = new() { Name = "bg", Red = 0x22, Green = 0x24, Blue = 0x36 };
+        protected override ColorEntry[] Colors => Palette;
+        protected override ColorEntry TextColor => new("fg", 0xc8, 0xd3, 0xf5);
+        protected override ColorEntry BackgroundColor => new("bg", 0x22, 0x24, 0x36);
     }
 
-    internal class TokyoStormTheme : FullColorTheme
+    internal sealed class TokyoStormTheme : FullColorTheme
     {
-        public override string Name => "Tokyo Storm";
-
-        protected override Color[] Colors { get; } = new Color[]
+        private static readonly ColorEntry[] Palette =
         {
-            new Color { Name = "Blue",    Red = 0x7a, Green = 0xa2, Blue = 0xf7 },
-            new Color { Name = "Green",   Red = 0x9e, Green = 0xce, Blue = 0x6a },
-            new Color { Name = "Magenta", Red = 0xbb, Green = 0x9a, Blue = 0xf7 },
-            new Color { Name = "Orange",  Red = 0xff, Green = 0x9e, Blue = 0x64 },
-            new Color { Name = "Red",     Red = 0xf7, Green = 0x76, Blue = 0x8e },
-            new Color { Name = "Yellow",  Red = 0xe0, Green = 0xaf, Blue = 0x68 },
+            new("Blue", 0x7a, 0xa2, 0xf7),
+            new("Green", 0x9e, 0xce, 0x6a),
+            new("Magenta", 0xbb, 0x9a, 0xf7),
+            new("Orange", 0xff, 0x9e, 0x64),
+            new("Red", 0xf7, 0x76, 0x8e),
+            new("Yellow", 0xe0, 0xaf, 0x68)
         };
 
-        protected override Color TextColor { get; } = new() { Name = "fg", Red = 0xc0, Green = 0xca, Blue = 0xf5 };
-        protected override Color BackgroundColor { get; } = new() { Name = "bg", Red = 0x24, Green = 0x28, Blue = 0x3b };
+        public override string Name => "Tokyo Storm";
+        protected override ColorEntry[] Colors => Palette;
+        protected override ColorEntry TextColor => new("fg", 0xc0, 0xca, 0xf5);
+        protected override ColorEntry BackgroundColor => new("bg", 0x24, 0x28, 0x3b);
     }
 }
-

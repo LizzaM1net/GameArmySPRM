@@ -1,86 +1,123 @@
 ﻿using CockroachGame.TUI;
-using System;
 using System.Globalization;
 
 namespace CockroachGame
 {
     internal static class GameStateSerializer
     {
-        private static string GetSavePath()
-        {
-            string dir = Path.Combine(Environment.CurrentDirectory, "CockroachSaves");
-            _ = Directory.CreateDirectory(dir);
-
-            string name = DateTime.Now.ToString("MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
-            return Path.Combine(dir, "save" + name + ".txt");
-        }
-
-        private static void SaveArmy(TextWriter w, List<IUnit> army)
-        {
-            w.WriteLine($"{army.Count}");
-            foreach (var unit in army)
-            {
-                w.WriteLine($"{unit.Name}:{unit.HP}");
-            }
-        }
+        private const string SaveFolderName = "CockroachSaves";
+        private const string SaveFilePattern = "save*.txt";
 
         public static string Save(StepByStepBattleEngine engine)
         {
             string path = GetSavePath();
 
-            using StreamWriter w = new(path);
-
-            w.WriteLine($"{engine.TurnNumber}");
-            SaveArmy(w, engine.ArmyA);
-            SaveArmy(w, engine.ArmyB);
+            using StreamWriter writer = new(path);
+            writer.WriteLine(engine.TurnNumber.ToString(CultureInfo.InvariantCulture));
+            SaveArmy(writer, engine.ArmyA);
+            SaveArmy(writer, engine.ArmyB);
 
             return path;
         }
 
-        private static List<IUnit> LoadArmy(TextReader r, List<UnitType> types)
-        {
-            string wh = r.ReadLine();
-            int size = int.Parse(wh);
-            List<IUnit> armyA = new();
-            for (int y = 0; y < size; y++)
-            {
-                string[] row = r.ReadLine()!.Split(':');
-                Unit unit = types.Find(x => x.Name == row[0]).Create();
-                unit.HP = int.Parse(row[1]);
-                armyA.Add(unit);
-            }
-
-            return armyA;
-        }
-
         public static StepByStepBattleEngine Load(string path)
         {
-            List<UnitType> types = UnitFactory.EnumerateUnits();
+            using StreamReader reader = new(path);
 
-            using StreamReader r = new(path);
-            string tn = r.ReadLine();
-            int turnNumber = int.Parse(tn);
-            List<IUnit> armyA = LoadArmy(r, types);
-            List<IUnit> armyB = LoadArmy(r, types);
-            StepByStepBattleEngine engine = new(armyA, armyB, 0);
-            engine.TurnNumber = turnNumber;
+            int turnNumber = ReadInt(reader, "turn number");
+            List<IUnit> armyA = LoadArmy(reader);
+            List<IUnit> armyB = LoadArmy(reader);
+
+            StepByStepBattleEngine engine = new(armyA, armyB, 0)
+            {
+                TurnNumber = turnNumber
+            };
+            engine.RebuildTurnQueue();
+
             return engine;
         }
 
         public static NamedAction[] GetLoadActions()
         {
-            string dir = Path.Combine(Environment.CurrentDirectory, "CockroachSaves");
+            string directory = GetSaveDirectory();
+            if (!Directory.Exists(directory))
+            {
+                return Array.Empty<NamedAction>();
+            }
 
-            return !Directory.Exists(dir)
-                ? Array.Empty<NamedAction>()
-                : Directory
-                .EnumerateFiles(dir, "save*.txt", SearchOption.TopDirectoryOnly)
-                .OrderByDescending(File.GetCreationTime)
-                .Select(x => (NamedAction)new LoadSaveAction(Path.GetFileNameWithoutExtension(x)!
-                                                            .Replace("save", ""),
-                                                            x))
+            return Directory
+                .EnumerateFiles(directory, SaveFilePattern, SearchOption.TopDirectoryOnly)
+                .OrderByDescending(File.GetCreationTimeUtc)
+                .Select(path =>
+                    (NamedAction)new LoadSaveAction(
+                        Path.GetFileNameWithoutExtension(path).Replace("save", "", StringComparison.Ordinal),
+                        path))
                 .ToArray();
+        }
+
+        private static string GetSavePath()
+        {
+            string directory = GetSaveDirectory();
+            Directory.CreateDirectory(directory);
+            string name = DateTime.Now.ToString("MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+            return Path.Combine(directory, $"save{name}.txt");
+        }
+
+        private static string GetSaveDirectory() => Path.Combine(Environment.CurrentDirectory, SaveFolderName);
+
+        private static void SaveArmy(TextWriter writer, List<IUnit> army)
+        {
+            writer.WriteLine(army.Count.ToString(CultureInfo.InvariantCulture));
+
+            foreach (IUnit unit in army)
+            {
+                writer.WriteLine($"{unit.Name}:{unit.HP.ToString(CultureInfo.InvariantCulture)}");
+            }
+        }
+
+        private static List<IUnit> LoadArmy(TextReader reader)
+        {
+            int size = ReadInt(reader, "army size");
+            List<IUnit> army = new(size);
+
+            for (int i = 0; i < size; i++)
+            {
+                string line = ReadRequiredLine(reader, "army row");
+                string[] parts = line.Split(':', 2);
+                if (parts.Length != 2)
+                    throw new InvalidDataException($"Invalid unit row: '{line}'.");
+
+                string unitName = parts[0];
+                UnitType type = UnitFactory.TryGetByName(unitName)
+                    ?? throw new InvalidDataException($"Unknown unit type '{unitName}'.");
+
+                Unit unit = type.Create();
+                unit.HP = ParseInt(parts[1], "unit hp");
+                army.Add(unit);
+            }
+
+            return army;
+        }
+
+        private static int ReadInt(TextReader reader, string fieldName)
+        {
+            string line = ReadRequiredLine(reader, fieldName);
+            return ParseInt(line, fieldName);
+        }
+
+        private static int ParseInt(string value, string fieldName)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+            {
+                throw new InvalidDataException($"Invalid integer value for {fieldName}: '{value}'.");
+            }
+
+            return parsed;
+        }
+
+        private static string ReadRequiredLine(TextReader reader, string fieldName)
+        {
+            return reader.ReadLine() ?? throw new InvalidDataException($"Unexpected end of file while reading {fieldName}.");
         }
     }
 }
-

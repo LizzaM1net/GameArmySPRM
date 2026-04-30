@@ -2,51 +2,48 @@
 
 namespace CockroachGame
 {
-    public struct UnitType
+    public readonly record struct UnitType(Type Type, string Name, int Price)
     {
-        public Type Type;
-        public string Name;
-        public int Price;
-
-        public Unit Create()
-        {
-            return (Unit)Activator.CreateInstance(Type);
-        }
+        public Unit Create() => (Unit)Activator.CreateInstance(Type)!;
     }
 
-    public class UnitFactory
-	{
-        public static List<UnitType> EnumerateUnits()
+    public static class UnitFactory
+    {
+        private static readonly Lazy<IReadOnlyList<UnitType>> CachedTypes = new(DiscoverUnitTypes);
+        private static readonly Lazy<IReadOnlyDictionary<string, UnitType>> CachedTypesByName =
+            new(() => CachedTypes.Value.ToDictionary(unit => unit.Name, StringComparer.Ordinal));
+
+        public static IReadOnlyList<UnitType> EnumerateUnits() => CachedTypes.Value;
+
+        public static UnitType? TryGetByName(string name)
         {
-            var unitBaseType = typeof(Unit);
-
-            var types = AppDomain.CurrentDomain
-                .GetAssemblies()
-                .SelectMany(a => a.GetTypes())
-                .Where(t =>
-                    !t.IsAbstract &&
-                    unitBaseType.IsAssignableFrom(t));
-
-            var result = new List<UnitType>();
-
-            foreach (var type in types)
+            if (CachedTypesByName.Value.TryGetValue(name, out UnitType found))
             {
-                var attr = type.GetCustomAttribute<UnitInfoAttribute>();
-
-                if (attr != null)
-                {
-                    result.Add(new UnitType
-                    {
-                        Type = type,
-                        Name = attr!.Name,
-                        Price = attr.Price
-                    });
-                }
+                return found;
             }
+
+            return null;
+        }
+
+        private static IReadOnlyList<UnitType> DiscoverUnitTypes()
+        {
+            Type unitBaseType = typeof(Unit);
+            List<UnitType> result = AppDomain.CurrentDomain
+                .GetAssemblies()
+                .SelectMany(assembly => assembly.GetTypes())
+                .Where(type => !type.IsAbstract && unitBaseType.IsAssignableFrom(type))
+                .Select(type => new
+                {
+                    Type = type,
+                    Info = type.GetCustomAttribute<UnitInfoAttribute>()
+                })
+                .Where(entry => entry.Info is not null)
+                .Select(entry => new UnitType(entry.Type, entry.Info!.Name, entry.Info.Price))
+                .OrderBy(unit => unit.Price)
+                .ThenBy(unit => unit.Name, StringComparer.Ordinal)
+                .ToList();
 
             return result;
         }
-
     }
 }
-

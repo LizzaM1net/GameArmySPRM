@@ -2,21 +2,9 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net7.0</TargetFramework>
+    <TargetFrameworks>net7.0;net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Platforms>AnyCPU;x64;x86</Platforms>
   </PropertyGroup>
-
-  <ItemGroup>
-    <Compile Remove="Screen.cs" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Remove="TUI\Screens\" />
-    <None Remove="TUI\Items\" />
-  </ItemGroup>
-  <ItemGroup>
-    <Folder Include="TUI\Screens\" />
-    <Folder Include="TUI\Items\" />
-  </ItemGroup>
 </Project>

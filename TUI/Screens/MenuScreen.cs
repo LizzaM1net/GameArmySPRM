@@ -2,15 +2,8 @@
 
 namespace CockroachGame.TUI.Screens
 {
-    internal class MenuScreen : Screen
+    internal sealed class MenuScreen : Screen
     {
-        private readonly TextView TextView;
-        public readonly NamedSelector Selector;
-        public readonly NamedSelector LoadSelector;
-        private readonly TextView _hint;
-
-        public bool loadGameVisible = false;
-
         private static readonly string[] Header =
         {
             "██████╗  █████╗ ████████╗████████╗██╗     ███████╗",
@@ -21,73 +14,87 @@ namespace CockroachGame.TUI.Screens
             "╚═════╝ ╚═╝  ╚═╝   ╚═╝      ╚═╝   ╚══════╝╚══════╝"
         };
 
-        public MenuScreen(UserInterface newUi)
-            : base(newUi)
-        {
-            TextView = new(Header);
-            int xOffset = (Width - TextView.Width) / 2;
-            TextView.SetPosition(xOffset, 3);
+        private readonly TextView _title;
+        private readonly TextView _hint;
+        private bool _loadListVisible;
 
-            NamedAction[] entries =
+        public NamedSelector Selector { get; }
+        public NamedSelector LoadSelector { get; }
+
+        public MenuScreen(UserInterface userInterface)
+            : base(userInterface)
+        {
+            _title = new(Header);
+            _title.SetPosition((Width - _title.Width) / 2, 3);
+
+            Selector = new(new NamedAction[]
             {
                 new NewGameAction(),
                 new LoadGameAction(),
                 new ExitAction()
-            };
-
-            Selector = new(entries);
-            Selector.SetPosition(2, 3 + TextView.Height + 2);
+            });
+            Selector.SetPosition(2, 3 + _title.Height + 2);
 
             LoadSelector = new();
-            LoadSelector.SetPosition(2, 3 + TextView.Height + 2);
+            LoadSelector.SetPosition(2, 3 + _title.Height + 2);
 
             _hint = new(new[] { "↑↓ navigate   Enter confirm   Esc exit" });
             _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
         }
 
-        public override void Blank()
-        {
-            TextView.Blank();
-            Selector.Blank();
-            _hint.Blank();
-        }
-
         public override void Draw()
         {
-            TextView.Draw();
+            _title.Draw();
             Selector.Draw();
             _hint.Draw();
         }
 
+        public override void Blank()
+        {
+            _title.Blank();
+            Selector.Blank();
+            _hint.Blank();
+        }
+
         public override bool ProcessAction(UIAction action)
         {
-            switch (action) {
+            switch (action)
+            {
                 case NewGameAction:
                     ui.ShowNewGameScreen();
                     ui.Select(ui.NewGame!.LeftSelector);
                     return true;
 
-                case LoadGameAction when ui.CurrentScreen == ui.Menu:
-                    loadGameVisible = true;
-                    Selector.Blank();
-                    LoadSelector.Model = GameStateSerializer.GetLoadActions();
-                    ui.Select(LoadSelector);
+                case LoadGameAction:
+                    ShowLoadList();
                     return true;
 
-                case LoadSaveAction a:
-                    StepByStepBattleEngine engine = GameStateSerializer.Load(a.Path);
+                case LoadSaveAction loadSave:
+                    StepByStepBattleEngine engine = GameStateSerializer.Load(loadSave.Path);
                     ui.ShowFightScreen(engine);
                     return true;
 
-                case EscapeAction when loadGameVisible:
-                    loadGameVisible = false;
-                    LoadSelector.Blank();
-                    ui.Select(Selector);
+                case EscapeAction when _loadListVisible:
+                    HideLoadList();
                     return true;
             }
 
             return false;
         }
+
+        private void ShowLoadList()
+        {
+            _loadListVisible = true;
+            Selector.Blank();
+            LoadSelector.Model = GameStateSerializer.GetLoadActions();
+            ui.Select(LoadSelector);
+        }
+
+        private void HideLoadList()
+        {
+            _loadListVisible = false;
+            LoadSelector.Blank();
+            ui.Select(Selector);
+        }
     }
 }
-
