@@ -1,4 +1,4 @@
-﻿using CockroachGame.TUI.Items;
+using CockroachGame.TUI.Items;
 
 namespace CockroachGame.TUI.Screens
 {
@@ -7,7 +7,6 @@ namespace CockroachGame.TUI.Screens
         private sealed class UnitRow
         {
             public IUnit Unit { get; }
-
             public UnitRow(IUnit unit) => Unit = unit;
         }
 
@@ -18,14 +17,21 @@ namespace CockroachGame.TUI.Screens
         private bool _subscribed;
         private int _highlightSide = -1;
         private int _highlightIndex = -1;
-        private string _statusText = string.Empty;
 
-        private int HalfWidth => Width / 2;
-        private const int UnitsStartY = 5;
-        private int UnitsEndY => Height - 5;
+        // ── Layout ───────────────────────────────────────────────────────────
+        private int HalfWidth      => Width / 2;
+        private const int HeaderRow    = 1;
+        private const int TopSepRow    = 2;
+        private const int ContentTop   = 3;
+        private int ContentBottom  => Height - 3;   // exclusive: separator drawn here
+        private int ArmySplitSep   => (ContentTop + ContentBottom) / 2 - 1;
+        private int ArmyBHeaderRow => ArmySplitSep + 1;
+        private int ArmyBStartY    => ArmySplitSep + 2;
+        private int RightPanelX    => HalfWidth + 2;
+        private int LogWidth       => Width - HalfWidth - 3;
+        private int LogCapacity    => ContentBottom - ContentTop;
 
         public StepByStepBattleEngine BattleEngine { get; }
-
         private Frame? _selectorFrame;
 
         public FightScreen(UserInterface userInterface, StepByStepBattleEngine engine, IColorTheme theme)
@@ -41,11 +47,13 @@ namespace CockroachGame.TUI.Screens
             _subscribed = true;
         }
 
+        // ── Screen overrides ─────────────────────────────────────────────────
+
         public override void Draw()
         {
             DrawChrome();
-            RedrawUnitsArea();
-            DrawStatusBar();
+            RedrawArmyPanels();
+            RedrawBattleLog();
             RefreshHint();
             HighlightPending();
         }
@@ -117,16 +125,14 @@ namespace CockroachGame.TUI.Screens
             ui.RegisterKeyAction(new SkipToEndAction());
         }
 
+        // ── Battle event observer ─────────────────────────────────────────────
+
         public void OnEvent(BattleEvent battleEvent)
         {
-            string kill = battleEvent.IsKill ? " ☠ KILL" : string.Empty;
-            string hpText = battleEvent.Damage >= 0
-                ? $"-{battleEvent.Damage} HP"
-                : $"+{Math.Abs(battleEvent.Damage)} HP";
-
-            _statusText = $"Turn {BattleEngine.TurnNumber} {battleEvent.Attacker} → {battleEvent.Target} {hpText}{kill}";
-            DrawStatusBar();
+            RedrawBattleLog();
         }
+
+        // ── Battle step logic ────────────────────────────────────────────────
 
         private bool HandleSpace()
         {
@@ -138,11 +144,8 @@ namespace CockroachGame.TUI.Screens
                 RemoveDeadUnits();
 
                 if (BattleEngine.IsBattleOver)
-                {
                     return true;
-                }
 
-                ShowTurnNumber();
                 HighlightPending();
                 return false;
             }
@@ -153,14 +156,10 @@ namespace CockroachGame.TUI.Screens
             RefreshAllUnits();
 
             if (BattleEngine.IsBattleOver)
-            {
                 return true;
-            }
 
             if (!BattleEngine.IsQueueEmpty)
-            {
                 HighlightPending();
-            }
 
             return false;
         }
@@ -192,6 +191,8 @@ namespace CockroachGame.TUI.Screens
             ui.ShowMenuScreen();
         }
 
+        // ── Menu overlay ──────────────────────────────────────────────────────
+
         private void OpenMenu()
         {
             NamedSelector menuSelector = new(new NamedAction[]
@@ -213,6 +214,15 @@ namespace CockroachGame.TUI.Screens
             RefreshHint();
         }
 
+        private void HideMenu()
+        {
+            _activeSelector?.Blank();
+            _selectorFrame?.Blank();
+            _selectorFrame = null;
+            DeactivateSelector();
+            Draw();
+        }
+
         private void RefreshHint()
         {
             _hint?.Blank();
@@ -226,143 +236,85 @@ namespace CockroachGame.TUI.Screens
             _hint.Draw();
         }
 
-        private void HideMenu()
-        {
-            _activeSelector?.Blank();
-            _selectorFrame?.Blank();
-            _selectorFrame = null;
-            DeactivateSelector();
-            Draw();
-        }
-
-        private void HighlightPending()
-        {
-            PendingStep? next = BattleEngine.PeekNextStep();
-            if (next is PendingStep step)
-            {
-                HighlightNextAttacker((int)step.Side, step.Index);
-            }
-        }
-
-        private void HighlightNextAttacker(int side, int index)
-        {
-            int prevSide = _highlightSide;
-            int prevIndex = _highlightIndex;
-
-            _highlightSide = side;
-            _highlightIndex = index;
-
-            if (prevSide >= 0)
-            {
-                DrawUnitRow(prevSide, prevIndex);
-            }
-
-            DrawUnitRow(side, index);
-        }
-
-        private void ClearHighlight()
-        {
-            if (_highlightSide < 0)
-            {
-                return;
-            }
-
-            int side = _highlightSide;
-            int index = _highlightIndex;
-            _highlightSide = -1;
-            _highlightIndex = -1;
-            DrawUnitRow(side, index);
-        }
-
-        private void ShowTurnNumber()
-        {
-            _statusText = $"Turn {BattleEngine.TurnNumber}";
-            DrawStatusBar();
-        }
-
-        private void RefreshAllUnits()
-        {
-            for (int i = 0; i < _rowsA.Count; i++)
-            {
-                DrawUnitRow(0, i);
-            }
-
-            for (int i = 0; i < _rowsB.Count; i++)
-            {
-                DrawUnitRow(1, i);
-            }
-        }
-
-        private void RemoveDeadUnits()
-        {
-            _rowsA.RemoveAll(row => !row.Unit.IsAlive);
-            _rowsB.RemoveAll(row => !row.Unit.IsAlive);
-            _highlightSide = -1;
-            _highlightIndex = -1;
-            RedrawUnitsArea();
-        }
+        // ── Chrome ────────────────────────────────────────────────────────────
 
         private void DrawChrome()
         {
-            Console.SetCursorPosition(2, 2);
+            // Headers
+            Console.SetCursorPosition(2, HeaderRow);
             Console.Write($"{_theme.BoldFormat}⚔  ARMY A{_theme.ResetColor}");
 
-            Console.SetCursorPosition(HalfWidth + 2, 2);
-            Console.Write($"{_theme.BoldFormat}ARMY B  ⚔{_theme.ResetColor}");
+            Console.SetCursorPosition(RightPanelX, HeaderRow);
+            Console.Write($"{_theme.BoldFormat}BATTLE LOG{_theme.ResetColor}");
 
-            Console.SetCursorPosition(0, 3);
+            // Top separator  ─────────┼─────────
+            Console.SetCursorPosition(0, TopSepRow);
             Console.Write(new string('─', HalfWidth));
             Console.Write('┼');
             Console.Write(new string('─', Width - HalfWidth - 2));
 
-            for (int y = 2; y < UnitsEndY; y++)
-            {
-                Console.SetCursorPosition(HalfWidth, y);
-                Console.Write("│");
-            }
+            // Army B header
+            Console.SetCursorPosition(2, ArmySplitSep);
+            Console.Write($"{_theme.BoldFormat}⚔  ARMY B{_theme.ResetColor}");
 
-            Console.SetCursorPosition(0, UnitsEndY);
-            Console.Write(new string('─', Width - 1));
+            // Army A/B mid separator  ─────────┤  (right side open for log)
+            Console.SetCursorPosition(0, ArmyBHeaderRow);
+            Console.Write(new string('─', HalfWidth));
+            Console.Write('┤');
+
+            // Bottom separator  ─────────┴─────────
+            Console.SetCursorPosition(0, ContentBottom);
+            Console.Write(new string('─', HalfWidth));
+            Console.Write('┴');
+            Console.Write(new string('─', Width - HalfWidth - 2));
+
+            // Vertical divider │ — all rows from HeaderRow to ContentBottom,
+            // except where junction chars were already placed
+            for (int y = HeaderRow; y <= ContentBottom; y++)
+            {
+                if (y == TopSepRow || y == ArmyBHeaderRow || y == ContentBottom)
+                    continue;
+
+                Console.SetCursorPosition(HalfWidth, y);
+                Console.Write('│');
+            }
         }
 
-        private void RedrawUnitsArea()
+        // ── Army panels ───────────────────────────────────────────────────────
+
+        private void RedrawArmyPanels()
         {
-            for (int y = UnitsStartY; y < UnitsEndY; y++)
+            // Clear Army A rows
+            for (int y = ContentTop; y < ArmySplitSep; y++)
             {
                 Console.SetCursorPosition(0, y);
                 Console.Write(new string(' ', HalfWidth));
-                Console.SetCursorPosition(HalfWidth, y);
-                Console.Write("│");
-                Console.SetCursorPosition(HalfWidth + 1, y);
-                Console.Write(new string(' ', Width - HalfWidth - 2));
             }
 
-            for (int i = 0; i < _rowsA.Count; i++)
+            // Clear Army B rows
+            for (int y = ArmyBStartY; y < ContentBottom; y++)
             {
-                DrawUnitRow(0, i);
+                Console.SetCursorPosition(0, y);
+                Console.Write(new string(' ', HalfWidth));
             }
 
-            for (int i = 0; i < _rowsB.Count; i++)
-            {
-                DrawUnitRow(1, i);
-            }
+            for (int i = 0; i < _rowsA.Count; i++) DrawUnitRow(0, i);
+            for (int i = 0; i < _rowsB.Count; i++) DrawUnitRow(1, i);
         }
 
         private void DrawUnitRow(int side, int index)
         {
             List<UnitRow> rows = side == 0 ? _rowsA : _rowsB;
             if (index >= rows.Count)
-            {
                 return;
-            }
 
-            int y = UnitsStartY + index;
-            if (y >= UnitsEndY)
-            {
+            int startY = side == 0 ? ContentTop : ArmyBStartY;
+            int endY   = side == 0 ? ArmySplitSep : ContentBottom;
+            int y = startY + index;
+            if (y >= endY)
                 return;
-            }
 
-            int x = side == 0 ? 2 : HalfWidth + 2;
+            const int x = 2;
             int colWidth = HalfWidth - 4;
 
             Console.SetCursorPosition(x, y);
@@ -374,8 +326,8 @@ namespace CockroachGame.TUI.Screens
             bool dead = !unit.IsAlive;
 
             string marker = highlighted ? "> " : "  ";
-            string name = unit.Name.PadRight(10);
-            string hp = $"{unit.HP,3}/{unit.MaxHP}";
+            string name   = unit.Name.PadRight(10);
+            string hp     = $"{unit.HP,3}/{unit.MaxHP}";
 
             if (dead)
             {
@@ -392,31 +344,125 @@ namespace CockroachGame.TUI.Screens
             Console.Write($"{marker}{name}  {hp}");
         }
 
+        private void RefreshAllUnits()
+        {
+            for (int i = 0; i < _rowsA.Count; i++) DrawUnitRow(0, i);
+            for (int i = 0; i < _rowsB.Count; i++) DrawUnitRow(1, i);
+        }
+
+        private void RemoveDeadUnits()
+        {
+            _rowsA.RemoveAll(row => !row.Unit.IsAlive);
+            _rowsB.RemoveAll(row => !row.Unit.IsAlive);
+            _highlightSide = -1;
+            _highlightIndex = -1;
+            RedrawArmyPanels();
+        }
+
         private void SyncUnitsFromEngine()
         {
             SyncArmy(_rowsA, BattleEngine.ArmyA);
             SyncArmy(_rowsB, BattleEngine.ArmyB);
-            RedrawUnitsArea();
-            DrawStatusBar();
+            RedrawArmyPanels();
         }
 
         private static void SyncArmy(List<UnitRow> rows, List<IUnit> army)
         {
             rows.Clear();
             foreach (IUnit unit in army)
-            {
                 rows.Add(new UnitRow(unit));
-            }
         }
 
-        private void DrawStatusBar()
+        // ── Battle log ────────────────────────────────────────────────────────
+
+        private void RedrawBattleLog()
         {
-            int y = UnitsEndY + 1;
-            Console.SetCursorPosition(0, y);
-            Console.Write(new string(' ', Width - 1));
-            Console.SetCursorPosition(2, y);
-            Console.Write($"{_theme.DimFormat}{_statusText}{_theme.ResetColor}");
+            List<BattleEvent> events = BattleEngine.LogObserver.Events;
+            int capacity   = LogCapacity;
+            int startIndex = Math.Max(0, events.Count - capacity);
+            string red     = FindForegroundColor("Red");
+
+            for (int i = 0; i < capacity; i++)
+            {
+                int y = ContentTop + i;
+                Console.SetCursorPosition(RightPanelX, y);
+                Console.Write(new string(' ', LogWidth));
+
+                int eventIndex = startIndex + i;
+                if (eventIndex < events.Count)
+                {
+                    BattleEvent e    = events[eventIndex];
+                    string      line = FormatEvent(e);
+                    if (line.Length > LogWidth)
+                        line = line[..LogWidth];
+
+                    Console.SetCursorPosition(RightPanelX, y);
+                    if (e.IsKill)
+                        Console.Write($"{red}{line}{_theme.ResetColor}");
+                    else
+                        Console.Write(line);
+                }
+            }
+
+            UserInterface.ResetCursor();
         }
+
+        private static string FormatEvent(BattleEvent e)
+        {
+            string kill   = e.IsKill ? " ☠" : string.Empty;
+            string hpText = e.Damage >= 0
+                ? $"-{e.Damage} HP"
+                : $"+{Math.Abs(e.Damage)} HP";
+            return $"T{e.Turn} {e.Attacker} → {e.Target} {hpText}{kill}";
+        }
+
+        private string FindForegroundColor(string name)
+        {
+            for (int i = 0; i < _theme.ColorCount; i++)
+            {
+                if (_theme.GetColorName(i).Equals(name, StringComparison.OrdinalIgnoreCase))
+                    return _theme.GetForegroundColor(i);
+            }
+
+            return string.Empty;
+        }
+
+        // ── Highlight ─────────────────────────────────────────────────────────
+
+        private void HighlightPending()
+        {
+            PendingStep? next = BattleEngine.PeekNextStep();
+            if (next is PendingStep step)
+                HighlightNextAttacker((int)step.Side, step.Index);
+        }
+
+        private void HighlightNextAttacker(int side, int index)
+        {
+            int prevSide  = _highlightSide;
+            int prevIndex = _highlightIndex;
+
+            _highlightSide  = side;
+            _highlightIndex = index;
+
+            if (prevSide >= 0)
+                DrawUnitRow(prevSide, prevIndex);
+
+            DrawUnitRow(side, index);
+        }
+
+        private void ClearHighlight()
+        {
+            if (_highlightSide < 0)
+                return;
+
+            int side  = _highlightSide;
+            int index = _highlightIndex;
+            _highlightSide  = -1;
+            _highlightIndex = -1;
+            DrawUnitRow(side, index);
+        }
+
+        // ── Misc ──────────────────────────────────────────────────────────────
 
         private void Unsubscribe()
         {
