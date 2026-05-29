@@ -82,6 +82,11 @@
         public ArmyBuildAction(IArmyBuilder builder) => Builder = builder;
     }
 
+    internal sealed class BackspaceAction : IKeyAction
+    {
+        public ConsoleKey Key => ConsoleKey.Backspace;
+    }
+
     internal sealed class NavigateUpAction : IKeyAction
     {
         public ConsoleKey Key => ConsoleKey.UpArrow;

@@ -15,7 +15,7 @@ namespace CockroachGame.TUI.Screens
         };
 
         private readonly TextView _title;
-        private readonly TextView _hint;
+        private TextView? _hint;
         private bool _loadListVisible;
 
         public NamedSelector Selector { get; }
@@ -37,9 +37,6 @@ namespace CockroachGame.TUI.Screens
 
             LoadSelector = new();
             LoadSelector.SetPosition(2, 3 + _title.Height + 2);
-
-            _hint = new(new[] { "↑↓ navigate   Enter confirm   Esc exit" });
-            _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
         }
 
         public void ResetToMainSelector()
@@ -57,19 +54,22 @@ namespace CockroachGame.TUI.Screens
         {
             _title.Draw();
             _activeSelector?.Draw();
-            _hint.Draw();
+            RefreshHint();
         }
 
         public override void Blank()
         {
             _title.Blank();
             Selector.Blank();
-            _hint.Blank();
+            _hint?.Blank();
         }
 
         public override void RegisterKeyActions()
         {
             _activeSelector?.RegisterKeyActions(ui);
+
+            if (_loadListVisible)
+                ui.RegisterKeyAction(new BackspaceAction());
         }
 
         public override bool ProcessAction(UIAction action)
@@ -92,12 +92,29 @@ namespace CockroachGame.TUI.Screens
                     ui.ShowFightScreen(engine);
                     return true;
 
+                case BackspaceAction when _loadListVisible:
+                    DeleteSelectedSave();
+                    return true;
+
                 case EscapeAction when _loadListVisible:
                     HideLoadList();
                     return true;
             }
 
             return false;
+        }
+
+        private void RefreshHint()
+        {
+            _hint?.Blank();
+
+            string text = _loadListVisible
+                ? "↑↓ navigate   Enter load   Backspace delete   Esc back"
+                : "↑↓ navigate   Enter confirm   Esc exit";
+
+            _hint = new TextView(new[] { text });
+            _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
+            _hint.Draw();
         }
 
         private void ShowLoadList()
@@ -107,6 +124,7 @@ namespace CockroachGame.TUI.Screens
             LoadSelector.Model = GameStateSerializer.GetLoadActions();
             ActivateSelector(LoadSelector);
             LoadSelector.Draw();
+            RefreshHint();
         }
 
         private void HideLoadList()
@@ -115,6 +133,26 @@ namespace CockroachGame.TUI.Screens
             LoadSelector.Blank();
             ActivateSelector(Selector);
             Selector.Draw();
+            RefreshHint();
+        }
+
+        private void DeleteSelectedSave()
+        {
+            if (LoadSelector.Length == 0)
+                return;
+
+            if (LoadSelector[LoadSelector.DefaultPosition] is not LoadSaveAction save)
+                return;
+
+            File.Delete(save.Path);
+
+            LoadSelector.Blank();
+            LoadSelector.Model = GameStateSerializer.GetLoadActions();
+
+            if (LoadSelector.Length == 0)
+                HideLoadList();
+            else
+                LoadSelector.Draw();
         }
     }
 }
