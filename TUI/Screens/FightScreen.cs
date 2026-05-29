@@ -182,7 +182,7 @@ namespace CockroachGame.TUI.Screens
                 UserInterface.ClearStatus();
             }
 
-            ui.ShowMenuScreen();
+            ui.Pages.PopToRoot();
         }
 
         // ── Menu overlay ──────────────────────────────────────────────────────

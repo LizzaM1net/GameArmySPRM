@@ -34,6 +34,11 @@ namespace CockroachGame.TUI.Screens
             LoadSelector.SetPosition(2, 3 + _title.Height + 2);
         }
 
+        public override void OnActivate()
+        {
+            ResetToMainSelector();
+        }
+
         public void ResetToMainSelector()
         {
             if (_loadListVisible)
@@ -45,13 +50,6 @@ namespace CockroachGame.TUI.Screens
             Selector.Model = BuildMainMenuActions();
             ActivateSelector(Selector);
         }
-
-        private static NamedAction[] BuildMainMenuActions() => new NamedAction[]
-        {
-            new NewGameAction(),
-            new LoadGameAction(GameStateSerializer.HasSaves()),
-            new ExitAction()
-        };
 
         public override void Draw()
         {
@@ -83,7 +81,7 @@ namespace CockroachGame.TUI.Screens
             switch (action)
             {
                 case NewGameAction:
-                    ui.ShowNewGameScreen();
+                    ui.Pages.Push(new NewGameScreen(ui));
                     return true;
 
                 case LoadGameAction:
@@ -92,7 +90,7 @@ namespace CockroachGame.TUI.Screens
 
                 case LoadSaveAction loadSave:
                     BattleEngine engine = GameStateSerializer.Load(loadSave.Path);
-                    ui.ShowFightScreen(engine);
+                    ui.Pages.Push(new FightScreen(ui, engine, ui.Theme));
                     return true;
 
                 case BackspaceAction when _loadListVisible:
@@ -119,6 +117,13 @@ namespace CockroachGame.TUI.Screens
             _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
             _hint.Draw();
         }
+
+        private static NamedAction[] BuildMainMenuActions() => new NamedAction[]
+        {
+            new NewGameAction(),
+            new LoadGameAction(GameStateSerializer.HasSaves()),
+            new ExitAction()
+        };
 
         private void ShowLoadList()
         {

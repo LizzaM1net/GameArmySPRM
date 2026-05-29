@@ -9,16 +9,14 @@ namespace CockroachGame
             IColorTheme theme = new TokyoMoonTheme();
             UserInterface ui = new(theme);
 
-            ui.ShowMenuScreen();
-
             while (true)
             {
                 ui.RegisterKeyAction(new EscapeAction());
-                ui.CurrentScreen?.RegisterKeyActions();
+                ui.Pages.RegisterKeyActions();
 
                 UIAction action = ui.Update();
 
-                if (ui.CurrentScreen?.ProcessAction(action) == true)
+                if (ui.Pages.ProcessAction(action))
                     continue;
 
                 if (action is ExitAction or EscapeAction)

@@ -109,10 +109,6 @@ namespace CockroachGame.TUI.Screens
 
             switch (action)
             {
-                case EscapeAction:
-                    ui.ShowMenuScreen();
-                    return true;
-
                 case ArmyBuildAction buildAction:
                     HandleArmyBuild(buildAction);
                     return true;
@@ -347,7 +343,7 @@ namespace CockroachGame.TUI.Screens
         private void StartFight()
         {
             BattleEngine engine = new(ArmyA!, ArmyB!);
-            ui.ShowFightScreen(engine);
+            ui.Pages.Replace(new FightScreen(ui, engine, ui.Theme));
         }
     }
 }

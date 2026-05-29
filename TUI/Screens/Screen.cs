@@ -13,6 +13,7 @@ namespace CockroachGame.TUI.Screens
         public abstract void Draw();
         public abstract bool ProcessAction(UIAction action);
         public abstract void RegisterKeyActions();
+        public virtual void OnActivate() { }
 
         protected Screen(UserInterface userInterface)
         {
