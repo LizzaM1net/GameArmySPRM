@@ -158,19 +158,27 @@ namespace CockroachGame.TUI.Screens
             }
         }
 
+        private static NamedAction[] BuildUnitActions(int remainingBudget)
+        {
+            List<NamedAction> actions = UnitFactory
+                .EnumerateUnits()
+                .Select((unitType, index) => (NamedAction)new NewUnitAction(
+                    unitType, index,
+                    available: unitType.Price <= remainingBudget))
+                .ToList();
+            actions.Add(new DoneAction());
+            return actions.ToArray();
+        }
+
         private void StartManualMode(ManualArmyBuilder builder)
         {
             _manualMode = true;
             _activeManualBuilder = builder;
             _activeManualBuilder.Clear();
 
-            List<NamedAction> actions = UnitFactory
-                .EnumerateUnits()
-                .Select((unitType, index) => (NamedAction)new NewUnitAction(unitType, index))
-                .ToList();
-            actions.Add(new DoneAction());
+            NamedAction[] actions = BuildUnitActions(builder.MaxPrice);
 
-            _manualUnitSelector = new NamedSelector(actions.ToArray());
+            _manualUnitSelector = new NamedSelector(actions);
             _manualSelectedView = new TextView(new[] { "[ empty ]" });
             _manualProgressBar = new TextView(new[] { BuildProgressBar(0, _activeManualBuilder.MaxPrice) });
 
@@ -209,10 +217,14 @@ namespace CockroachGame.TUI.Screens
                 return;
 
             bool added = _activeManualBuilder.Add(action.UnitType.Create());
-            if (added && _manualUnitSelector is not null)
+            if (!added) { Console.Write("\a"); return; }
+
+            if (_manualUnitSelector is not null)
+            {
                 _manualUnitSelector.DefaultPosition = action.SelectorIndex;
-            else if (!added)
-                Console.Write("\a");
+                int remaining = _activeManualBuilder.MaxPrice - _activeManualBuilder.CurrentPrice;
+                _manualUnitSelector.Model = BuildUnitActions(remaining);
+            }
 
             UpdateManualWidgets();
         }

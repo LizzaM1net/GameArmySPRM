@@ -10,10 +10,14 @@ namespace CockroachGame.TUI
     internal interface IUndoable : UIAction { }
     internal interface IRedoable : UIAction { }
 
+    internal interface IActionAvailability
+    {
+        bool IsAvailable { get; }
+    }
+
     internal abstract class NamedAction : UIAction
     {
         public abstract string Name { get; }
-        public virtual bool IsAvailable => true;
     }
 
     internal sealed class NewGameAction : NamedAction
@@ -21,9 +25,11 @@ namespace CockroachGame.TUI
         public override string Name => "New Game";
     }
 
-    internal sealed class LoadGameAction : NamedAction
+    internal sealed class LoadGameAction : NamedAction, IActionAvailability
     {
         public override string Name => "Load Game";
+        public bool IsAvailable { get; }
+        public LoadGameAction(bool available = true) => IsAvailable = available;
     }
 
     internal sealed class ExitAction : NamedAction
@@ -52,20 +58,18 @@ namespace CockroachGame.TUI
         public override string Name => "Resume";
     }
 
-    internal sealed class UndoAction : NamedAction
+    internal sealed class UndoAction : NamedAction, IActionAvailability
     {
-        private readonly bool _available;
         public override string Name => "Undo";
-        public override bool IsAvailable => _available;
-        public UndoAction(bool available = false) => _available = available;
+        public bool IsAvailable { get; }
+        public UndoAction(bool available = false) => IsAvailable = available;
     }
 
-    internal sealed class RedoAction : NamedAction
+    internal sealed class RedoAction : NamedAction, IActionAvailability
     {
-        private readonly bool _available;
         public override string Name => "Redo";
-        public override bool IsAvailable => _available;
-        public RedoAction(bool available = false) => _available = available;
+        public bool IsAvailable { get; }
+        public RedoAction(bool available = false) => IsAvailable = available;
     }
 
     internal sealed class SaveGameAction : NamedAction
@@ -122,16 +126,18 @@ namespace CockroachGame.TUI
         public ConsoleKey Key => ConsoleKey.Enter;
     }
 
-    internal sealed class NewUnitAction : NamedAction
+    internal sealed class NewUnitAction : NamedAction, IActionAvailability
     {
         public UnitType UnitType { get; }
         public int SelectorIndex { get; }
         public override string Name => UnitType.Name;
+        public bool IsAvailable { get; }
 
-        public NewUnitAction(UnitType unitType, int selectorIndex)
+        public NewUnitAction(UnitType unitType, int selectorIndex, bool available = true)
         {
             UnitType = unitType;
             SelectorIndex = selectorIndex;
+            IsAvailable = available;
         }
     }
 

@@ -27,23 +27,19 @@ namespace CockroachGame.TUI.Items
             set => _selectedIndex = _model.Length == 0 ? 0 : Math.Clamp(value, 0, _model.Length - 1);
         }
 
-        public NamedSelector(NamedAction[] model)
-        {
-            Model = model;
-        }
-
+        public NamedSelector(NamedAction[] model) { Model = model; }
         public NamedSelector() { }
 
         public void Attach(Action<UIAction> onConfirm)
         {
             _onConfirm = onConfirm;
-        }
 
-        public void RegisterKeyActions(UserInterface ui)
-        {
-            ui.RegisterKeyAction(new NavigateUpAction());
-            ui.RegisterKeyAction(new NavigateDownAction());
-            ui.RegisterKeyAction(new ConfirmAction());
+            // Move to nearest available item if the stored index is unavailable.
+            if (!IsItemAvailable(_selectedIndex))
+            {
+                int first = FindNextAvailable(-1);
+                if (first >= 0) _selectedIndex = first;
+            }
         }
 
         public bool ProcessAction(UIAction action)
@@ -51,20 +47,31 @@ namespace CockroachGame.TUI.Items
             switch (action)
             {
                 case NavigateUpAction:
-                    if (_selectedIndex > 0)
-                        Draw(--_selectedIndex);
+                {
+                    int target = FindPrevAvailable(_selectedIndex);
+                    if (target >= 0)
+                        Draw(_selectedIndex = target);
                     else
                         Console.Write("\a");
                     return true;
+                }
 
                 case NavigateDownAction:
-                    if (_selectedIndex < Length - 1)
-                        Draw(++_selectedIndex);
+                {
+                    int target = FindNextAvailable(_selectedIndex);
+                    if (target >= 0)
+                        Draw(_selectedIndex = target);
                     else
                         Console.Write("\a");
                     return true;
+                }
 
                 case ConfirmAction when Length > 0:
+                    if (!IsItemAvailable(_selectedIndex))
+                    {
+                        Console.Write("\a");
+                        return true;
+                    }
                     UIAction selected = _model[_selectedIndex];
                     Draw(-1);
                     _onConfirm?.Invoke(selected);
@@ -75,16 +82,9 @@ namespace CockroachGame.TUI.Items
             }
         }
 
-        public void SetPosition(int x, int y)
-        {
-            X = x;
-            Y = y;
-        }
+        public void SetPosition(int x, int y) { X = x; Y = y; }
 
-        public void Draw()
-        {
-            Draw(_selectedIndex);
-        }
+        public void Draw() => Draw(_selectedIndex);
 
         public void Draw(int current)
         {
@@ -93,13 +93,41 @@ namespace CockroachGame.TUI.Items
                 Console.SetCursorPosition(X, Y + i);
                 string prefix = i == current ? "> " : "  ";
 
-                if (!Model[i].IsAvailable)
+                if (!IsItemAvailable(i))
                     Console.Write($"\x1b[2m{prefix}{Model[i].Name}\x1b[22m");
                 else
                     Console.Write($"{prefix}{Model[i].Name}");
             }
 
             UserInterface.ResetCursor();
+        }
+
+        public void RegisterKeyActions(UserInterface ui)
+        {
+            ui.RegisterKeyAction(new NavigateUpAction());
+            ui.RegisterKeyAction(new NavigateDownAction());
+            ui.RegisterKeyAction(new ConfirmAction());
+        }
+
+        // ── Availability helpers ──────────────────────────────────────────────
+
+        private bool IsItemAvailable(int index)
+            => index < 0 || index >= Length
+            || _model[index] is not IActionAvailability avail
+            || avail.IsAvailable;
+
+        private int FindPrevAvailable(int from)
+        {
+            for (int i = from - 1; i >= 0; i--)
+                if (IsItemAvailable(i)) return i;
+            return -1;
+        }
+
+        private int FindNextAvailable(int from)
+        {
+            for (int i = from + 1; i < Length; i++)
+                if (IsItemAvailable(i)) return i;
+            return -1;
         }
     }
 }

@@ -31,6 +31,13 @@ namespace CockroachGame
             return new BattleEngine(armyA, armyB, turnNumber);
         }
 
+        public static bool HasSaves()
+        {
+            string directory = GetSaveDirectory();
+            return Directory.Exists(directory)
+                && Directory.EnumerateFiles(directory, SaveFilePattern, SearchOption.TopDirectoryOnly).Any();
+        }
+
         public static NamedAction[] GetLoadActions()
         {
             string directory = GetSaveDirectory();

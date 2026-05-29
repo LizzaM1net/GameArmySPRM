@@ -27,12 +27,7 @@ namespace CockroachGame.TUI.Screens
             _title = new(Header);
             _title.SetPosition((Width - _title.Width) / 2, 3);
 
-            Selector = new(new NamedAction[]
-            {
-                new NewGameAction(),
-                new LoadGameAction(),
-                new ExitAction()
-            });
+            Selector = new(BuildMainMenuActions());
             Selector.SetPosition(2, 3 + _title.Height + 2);
 
             LoadSelector = new();
@@ -47,8 +42,16 @@ namespace CockroachGame.TUI.Screens
                 _loadListVisible = false;
             }
 
+            Selector.Model = BuildMainMenuActions();
             ActivateSelector(Selector);
         }
+
+        private static NamedAction[] BuildMainMenuActions() => new NamedAction[]
+        {
+            new NewGameAction(),
+            new LoadGameAction(GameStateSerializer.HasSaves()),
+            new ExitAction()
+        };
 
         public override void Draw()
         {
@@ -131,6 +134,7 @@ namespace CockroachGame.TUI.Screens
         {
             _loadListVisible = false;
             LoadSelector.Blank();
+            Selector.Model = BuildMainMenuActions();
             ActivateSelector(Selector);
             Selector.Draw();
             RefreshHint();
