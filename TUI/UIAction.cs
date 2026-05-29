@@ -82,6 +82,21 @@
         public ArmyBuildAction(IArmyBuilder builder) => Builder = builder;
     }
 
+    internal sealed class NavigateUpAction : IKeyAction
+    {
+        public ConsoleKey Key => ConsoleKey.UpArrow;
+    }
+
+    internal sealed class NavigateDownAction : IKeyAction
+    {
+        public ConsoleKey Key => ConsoleKey.DownArrow;
+    }
+
+    internal sealed class ConfirmAction : IKeyAction
+    {
+        public ConsoleKey Key => ConsoleKey.Enter;
+    }
+
     internal sealed class NextAttackAction : UIAction, IKeyAction
     {
         public ConsoleKey Key => ConsoleKey.Spacebar;

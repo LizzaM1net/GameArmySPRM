@@ -1,4 +1,4 @@
-﻿using CockroachGame.TUI.Items;
+using CockroachGame.TUI.Items;
 
 namespace CockroachGame.TUI.Screens
 {
@@ -32,9 +32,6 @@ namespace CockroachGame.TUI.Screens
         private int TopY => 5;
         private bool BothArmiesReady => ArmyA is not null && ArmyB is not null;
 
-        private ISelector ActiveSelector =>
-            _manualMode ? _manualUnitSelector! : (_activeSide == 0 ? LeftSelector : RightSelector);
-
         public NewGameScreen(UserInterface userInterface)
             : base(userInterface)
         {
@@ -60,6 +57,8 @@ namespace CockroachGame.TUI.Screens
 
             _hint = new TextView(new[] { "↑↓ navigate   Enter confirm   Esc back" });
             _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
+
+            ActivateSelector(LeftSelector);
         }
 
         public override void Draw()
@@ -79,8 +78,8 @@ namespace CockroachGame.TUI.Screens
             _rightHeader.Draw();
             _leftStatus.Draw();
             _rightStatus.Draw();
-            LeftSelector.Draw();
-            RightSelector.Draw();
+            DrawSelector(LeftSelector);
+            DrawSelector(RightSelector);
         }
 
         public override void Blank()
@@ -98,13 +97,20 @@ namespace CockroachGame.TUI.Screens
             _hint.Blank();
         }
 
+        public override void RegisterKeyActions()
+        {
+            _activeSelector?.RegisterKeyActions(ui);
+        }
+
         public override bool ProcessAction(UIAction action)
         {
+            if (_activeSelector?.ProcessAction(action) == true)
+                return true;
+
             switch (action)
             {
                 case EscapeAction:
                     ui.ShowMenuScreen();
-                    ui.Select(ui.Menu!.Selector);
                     return true;
 
                 case ArmyBuildAction buildAction:
@@ -113,7 +119,6 @@ namespace CockroachGame.TUI.Screens
 
                 case NewUnitAction unitAction:
                     AddManualUnit(unitAction);
-                    ui.Select(ActiveSelector);
                     return true;
 
                 case DoneAction:
@@ -138,19 +143,18 @@ namespace CockroachGame.TUI.Screens
             if (action.Builder is ManualArmyBuilder manualBuilder)
             {
                 StartManualMode(manualBuilder);
-                ui.Select(ActiveSelector);
                 return;
             }
 
             ConfirmArmy(_activeSide, action.Builder.Build());
 
             if (BothArmiesReady)
-            {
                 StartFight();
-            }
             else
             {
-                ui.Select(ActiveSelector);
+                ActivateSelector(_activeSide == 0 ? LeftSelector : RightSelector);
+                DrawSelector(LeftSelector);
+                DrawSelector(RightSelector);
             }
         }
 
@@ -172,19 +176,20 @@ namespace CockroachGame.TUI.Screens
 
             HideActiveSidePanel();
             DrawManualWidgets();
+            ActivateSelector(_manualUnitSelector);
         }
 
         private void FinishManualMode()
         {
             if (!_manualMode || _activeManualBuilder is null)
-            {
                 return;
-            }
 
             _manualMode = false;
+            DeactivateSelector();
             _manualSelectedView?.Blank();
             _manualUnitSelector?.Blank();
             _manualProgressBar?.Blank();
+            _manualUnitSelector = null;
 
             ConfirmArmy(_activeSide, _activeManualBuilder.Build());
 
@@ -195,25 +200,19 @@ namespace CockroachGame.TUI.Screens
             }
 
             DrawNormalPanels();
-            ui.Select(ActiveSelector);
+            ActivateSelector(_activeSide == 0 ? LeftSelector : RightSelector);
         }
 
         private void AddManualUnit(NewUnitAction action)
         {
             if (_activeManualBuilder is null)
-            {
                 return;
-            }
 
             bool added = _activeManualBuilder.Add(action.UnitType.Create());
             if (added && _manualUnitSelector is not null)
-            {
                 _manualUnitSelector.DefaultPosition = action.SelectorIndex;
-            }
             else if (!added)
-            {
                 Console.Write("\a");
-            }
 
             UpdateManualWidgets();
         }
@@ -266,16 +265,14 @@ namespace CockroachGame.TUI.Screens
             _rightHeader.Draw();
             _leftStatus.Draw();
             _rightStatus.Draw();
-            LeftSelector.Draw();
-            RightSelector.Draw();
+            DrawSelector(LeftSelector);
+            DrawSelector(RightSelector);
         }
 
         private void UpdateManualWidgets()
         {
             if (_manualUnitSelector is null || _activeManualBuilder is null)
-            {
                 return;
-            }
 
             _manualSelectedView?.Blank();
             _manualUnitSelector.Blank();
@@ -286,9 +283,7 @@ namespace CockroachGame.TUI.Screens
         private void DrawManualWidgets()
         {
             if (_manualUnitSelector is null || _activeManualBuilder is null)
-            {
                 return;
-            }
 
             int panelX = _activeSide == 0 ? LeftPanelX : RightPanelX;
             List<IUnit> selectedArmy = _activeManualBuilder.Build();
@@ -309,9 +304,7 @@ namespace CockroachGame.TUI.Screens
         private static string[] BuildManualSummaryLines(List<IUnit> army)
         {
             if (army.Count == 0)
-            {
                 return new[] { "[ empty ]" };
-            }
 
             return army
                 .GroupBy(unit => unit.Name)
@@ -322,9 +315,7 @@ namespace CockroachGame.TUI.Screens
         private static string BuildProgressBar(int current, int max)
         {
             const int blocks = 20;
-            int filled = (int)Math.Round((double)current / max * blocks);
-            filled = Math.Clamp(filled, 0, blocks);
-
+            int filled = Math.Clamp((int)Math.Round((double)current / max * blocks), 0, blocks);
             return $"[{new string('█', filled)}{new string('-', blocks - filled)}] {current} / {max}";
         }
 
@@ -333,9 +324,7 @@ namespace CockroachGame.TUI.Screens
         private static string DescribeArmy(List<IUnit> army)
         {
             if (army.Count == 0)
-            {
                 return "✓ empty army";
-            }
 
             string summary = string.Join(", ", army
                 .GroupBy(unit => unit.Name)

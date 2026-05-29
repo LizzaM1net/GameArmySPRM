@@ -1,4 +1,4 @@
-﻿using CockroachGame.TUI;
+using CockroachGame.TUI;
 
 namespace CockroachGame
 {
@@ -10,22 +10,19 @@ namespace CockroachGame
             UserInterface ui = new(theme);
 
             ui.ShowMenuScreen();
-            ui.Select(ui.Menu!.Selector);
 
             while (true)
             {
                 ui.RegisterKeyAction(new EscapeAction());
+                ui.CurrentScreen?.RegisterKeyActions();
+
                 UIAction action = ui.Update();
 
                 if (ui.CurrentScreen?.ProcessAction(action) == true)
-                {
                     continue;
-                }
 
                 if (action is ExitAction or EscapeAction)
-                {
                     return;
-                }
             }
         }
     }

@@ -14,7 +14,7 @@ namespace CockroachGame.TUI.Screens
         private readonly IColorTheme _theme;
         private readonly List<UnitRow> _rowsA = new();
         private readonly List<UnitRow> _rowsB = new();
-        private readonly TextView _hint;
+        private TextView? _hint;
         private bool _subscribed;
         private int _highlightSide = -1;
         private int _highlightIndex = -1;
@@ -25,7 +25,6 @@ namespace CockroachGame.TUI.Screens
         private int UnitsEndY => Height - 5;
 
         public StepByStepBattleEngine BattleEngine { get; }
-        public NamedSelector? MenuSelector { get; private set; }
 
         private Frame? _selectorFrame;
 
@@ -38,13 +37,8 @@ namespace CockroachGame.TUI.Screens
             SyncArmy(_rowsA, BattleEngine.ArmyA);
             SyncArmy(_rowsB, BattleEngine.ArmyB);
 
-            _hint = new TextView(new[] { "Space attack   Enter finish" });
-            _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
-
             BattleEngine.EventStream.Add(this);
             _subscribed = true;
-
-            RegisterKeyActions();
         }
 
         public override void Draw()
@@ -52,7 +46,7 @@ namespace CockroachGame.TUI.Screens
             DrawChrome();
             RedrawUnitsArea();
             DrawStatusBar();
-            _hint.Draw();
+            RefreshHint();
             HighlightPending();
         }
 
@@ -66,65 +60,58 @@ namespace CockroachGame.TUI.Screens
                 Console.Write(new string(' ', Width - 1));
             }
 
-            _hint.Blank();
+            _hint?.Blank();
         }
 
         public override bool ProcessAction(UIAction action)
         {
-            try
+            if (_activeSelector?.ProcessAction(action) == true)
+                return true;
+
+            switch (action)
             {
-                switch (action)
-                {
-                    case EscapeAction when MenuSelector is null:
-                        OpenMenu();
-                        ui.Select(MenuSelector!);
-                        return true;
+                case EscapeAction when _activeSelector is null:
+                    OpenMenu();
+                    return true;
 
-                    case EscapeAction:
-                        HideMenu();
-                        return true;
+                case EscapeAction:
+                    HideMenu();
+                    return true;
 
-                    case NextAttackAction:
-                        if (HandleSpace())
-                        {
-                            EndFight();
-                            return true;
-                        }
-                        return true;
-
-                    case SkipToEndAction:
-                        HandleSkipToEnd();
+                case NextAttackAction:
+                    if (HandleSpace())
                         EndFight();
-                        return true;
+                    return true;
 
-                    case SaveGameAction:
-                        _ = GameStateSerializer.Save(BattleEngine);
-                        HideMenu();
-                        return true;
+                case SkipToEndAction:
+                    HandleSkipToEnd();
+                    EndFight();
+                    return true;
 
-                    case DoneAction:
-                        HideMenu();
-                        return true;
+                case SaveGameAction:
+                    _ = GameStateSerializer.Save(BattleEngine);
+                    HideMenu();
+                    return true;
 
-                    case ExitAction:
-                        ui.ShowMenuScreen();
-                        ui.Select(ui.Menu!.Selector);
-                        return true;
-                }
-            }
-            finally
-            {
-                if (ui.CurrentScreen == this)
-                    RegisterKeyActions();
+                case DoneAction:
+                    HideMenu();
+                    return true;
+
+                case ExitAction:
+                    ui.ShowMenuScreen();
+                    return true;
             }
 
             return false;
         }
 
-        private void RegisterKeyActions()
+        public override void RegisterKeyActions()
         {
-            if (MenuSelector is not null)
+            if (_activeSelector is not null)
+            {
+                _activeSelector.RegisterKeyActions(ui);
                 return;
+            }
 
             ui.RegisterKeyAction(new NextAttackAction());
             ui.RegisterKeyAction(new SkipToEndAction());
@@ -203,34 +190,48 @@ namespace CockroachGame.TUI.Screens
             Console.ReadKey(true);
             UserInterface.ClearStatus();
             ui.ShowMenuScreen();
-            ui.Select(ui.Menu!.Selector);
         }
 
         private void OpenMenu()
         {
-            MenuSelector = new NamedSelector(new NamedAction[]
+            NamedSelector menuSelector = new(new NamedAction[]
             {
                 new SaveGameAction(),
                 new ExitAction(),
                 new DoneAction()
             });
 
-            int y = (Height - MenuSelector.Height) / 2;
-            int x = (Width - MenuSelector.Width) / 2;
+            int y = (Height - menuSelector.Height) / 2;
+            int x = (Width - menuSelector.Width) / 2;
 
-            _selectorFrame = new Frame(MenuSelector.Width + 4, MenuSelector.Height + 2, x - 2, y - 1);
-            MenuSelector.SetPosition(x, y);
+            _selectorFrame = new Frame(menuSelector.Width + 4, menuSelector.Height + 2, x - 2, y - 1);
+            menuSelector.SetPosition(x, y);
 
             _selectorFrame.Draw();
-            MenuSelector.Draw();
+            menuSelector.Draw();
+            ActivateSelector(menuSelector);
+            RefreshHint();
+        }
+
+        private void RefreshHint()
+        {
+            _hint?.Blank();
+
+            string text = _activeSelector is null
+                ? "Space attack   Enter finish   Esc pause"
+                : "↑↓ navigate   Enter confirm   Esc continue";
+
+            _hint = new TextView(new[] { text });
+            _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
+            _hint.Draw();
         }
 
         private void HideMenu()
         {
+            _activeSelector?.Blank();
             _selectorFrame?.Blank();
-            MenuSelector?.Blank();
             _selectorFrame = null;
-            MenuSelector = null;
+            DeactivateSelector();
             Draw();
         }
 

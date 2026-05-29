@@ -1,13 +1,13 @@
-﻿using CockroachGame.TUI.Screens;
+using CockroachGame.TUI.Screens;
 
 namespace CockroachGame.TUI
 {
     internal sealed class UserInterface
     {
-        private ISelector? _activeSelector;
         private readonly IColorTheme _colorTheme;
         private Screen? _currentScreen;
         private readonly List<IKeyAction> _keyActions = new();
+        private readonly Queue<UIAction> _pendingActions = new();
 
         public Screen? CurrentScreen
         {
@@ -36,11 +36,11 @@ namespace CockroachGame.TUI
         {
             try
             {
-                int selectedIndex = _activeSelector?.DefaultPosition ?? 0;
+                if (_pendingActions.TryDequeue(out UIAction? pending))
+                    return pending;
 
                 while (true)
                 {
-                    _activeSelector?.Draw(selectedIndex);
                     Thread.Sleep(10);
 
                     ConsoleKey key = Console.ReadKey(true).Key;
@@ -49,34 +49,6 @@ namespace CockroachGame.TUI
                     {
                         if (action.Key == key)
                             return action;
-                    }
-
-                    switch (key)
-                    {
-                        case ConsoleKey.UpArrow:
-                            if (_activeSelector is not null && selectedIndex > 0)
-                                _activeSelector.Draw(--selectedIndex);
-                            else
-                                Console.Write("\a");
-                            break;
-
-                        case ConsoleKey.DownArrow:
-                            if (_activeSelector is not null && selectedIndex < _activeSelector.Length - 1)
-                                _activeSelector.Draw(++selectedIndex);
-                            else
-                                Console.Write("\a");
-                            break;
-
-                        case ConsoleKey.Enter:
-                            if (_activeSelector is not null)
-                            {
-                                _activeSelector.Draw(-1);
-                                UIAction action = _activeSelector[selectedIndex];
-                                _activeSelector = null;
-                                return action;
-                            }
-                            break;
-
                     }
                 }
             }
@@ -91,9 +63,15 @@ namespace CockroachGame.TUI
             _keyActions.Add(action);
         }
 
+        public void EnqueueAction(UIAction action)
+        {
+            _pendingActions.Enqueue(action);
+        }
+
         public void ShowMenuScreen()
         {
             Menu ??= new MenuScreen(this);
+            Menu.ResetToMainSelector();
             CurrentScreen = Menu;
         }
 
@@ -107,8 +85,6 @@ namespace CockroachGame.TUI
         {
             CurrentScreen = new FightScreen(this, engine, _colorTheme);
         }
-
-        public void Select(ISelector selector) => _activeSelector = selector;
 
         public static void ResetCursor()
         {

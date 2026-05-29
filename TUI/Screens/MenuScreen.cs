@@ -1,4 +1,4 @@
-﻿using CockroachGame.TUI.Items;
+using CockroachGame.TUI.Items;
 
 namespace CockroachGame.TUI.Screens
 {
@@ -42,10 +42,21 @@ namespace CockroachGame.TUI.Screens
             _hint.SetPosition((Width - _hint.Width) / 2, Height - 2);
         }
 
+        public void ResetToMainSelector()
+        {
+            if (_loadListVisible)
+            {
+                LoadSelector.Blank();
+                _loadListVisible = false;
+            }
+
+            ActivateSelector(Selector);
+        }
+
         public override void Draw()
         {
             _title.Draw();
-            Selector.Draw();
+            _activeSelector?.Draw();
             _hint.Draw();
         }
 
@@ -56,13 +67,20 @@ namespace CockroachGame.TUI.Screens
             _hint.Blank();
         }
 
+        public override void RegisterKeyActions()
+        {
+            _activeSelector?.RegisterKeyActions(ui);
+        }
+
         public override bool ProcessAction(UIAction action)
         {
+            if (_activeSelector?.ProcessAction(action) == true)
+                return true;
+
             switch (action)
             {
                 case NewGameAction:
                     ui.ShowNewGameScreen();
-                    ui.Select(ui.NewGame!.LeftSelector);
                     return true;
 
                 case LoadGameAction:
@@ -87,14 +105,16 @@ namespace CockroachGame.TUI.Screens
             _loadListVisible = true;
             Selector.Blank();
             LoadSelector.Model = GameStateSerializer.GetLoadActions();
-            ui.Select(LoadSelector);
+            ActivateSelector(LoadSelector);
+            LoadSelector.Draw();
         }
 
         private void HideLoadList()
         {
             _loadListVisible = false;
             LoadSelector.Blank();
-            ui.Select(Selector);
+            ActivateSelector(Selector);
+            Selector.Draw();
         }
     }
 }
