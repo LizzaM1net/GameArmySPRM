@@ -4,23 +4,26 @@ namespace CockroachGame.TUI
 {
     internal sealed class UserInterface
     {
-        private readonly IColorTheme _colorTheme;
         private readonly List<IKeyAction> _keyActions = new();
         private readonly Queue<UIAction> _pendingActions = new();
 
+        public static UserInterface Instance { get; private set; } = null!;
+        public static IColorTheme Theme { get; private set; } = null!;
+
         public PageStack Pages { get; }
-        public IColorTheme Theme => _colorTheme;
 
         public UserInterface(IColorTheme colorTheme)
         {
-            _colorTheme = colorTheme;
+            Instance = this;
+            Theme = colorTheme;
+
             Console.WriteLine("Resize your window and press Enter");
             _ = Console.ReadLine();
-            Console.Write(_colorTheme.WindowColor + _colorTheme.ResetColor);
+            Console.Write(Theme.WindowColor + Theme.ResetColor);
             Console.Clear();
 
             Pages = new PageStack();
-            Pages.Push(new MenuScreen(this));
+            Pages.Push(new MenuScreen());
         }
 
         public UIAction Update()

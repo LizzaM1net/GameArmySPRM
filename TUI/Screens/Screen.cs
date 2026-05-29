@@ -6,7 +6,6 @@ namespace CockroachGame.TUI.Screens
     {
         protected int Width { get; } = Console.WindowWidth;
         protected int Height { get; } = Console.WindowHeight;
-        protected readonly UserInterface ui;
         protected NamedSelector? _activeSelector;
 
         public abstract void Blank();
@@ -14,11 +13,6 @@ namespace CockroachGame.TUI.Screens
         public abstract bool ProcessAction(UIAction action);
         public abstract void RegisterKeyActions();
         public virtual void OnActivate() { }
-
-        protected Screen(UserInterface userInterface)
-        {
-            ui = userInterface;
-        }
 
         protected void DrawSelector(NamedSelector selector)
         {
@@ -28,7 +22,7 @@ namespace CockroachGame.TUI.Screens
         protected void ActivateSelector(NamedSelector selector)
         {
             _activeSelector = selector;
-            selector.Attach(ui.EnqueueAction);
+            selector.Attach(UserInterface.Instance.EnqueueAction);
         }
 
         protected void DeactivateSelector()

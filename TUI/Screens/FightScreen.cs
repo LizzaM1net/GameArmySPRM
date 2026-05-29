@@ -4,7 +4,6 @@ namespace CockroachGame.TUI.Screens
 {
     internal sealed class FightScreen : Screen
     {
-        private readonly IColorTheme _theme;
         private readonly BattleEngine _engine;
         private readonly List<BattleSnapshot> _history = new();
         private int _historyIndex = -1;
@@ -28,10 +27,8 @@ namespace CockroachGame.TUI.Screens
 
         private Frame? _selectorFrame;
 
-        public FightScreen(UserInterface userInterface, BattleEngine engine, IColorTheme theme)
-            : base(userInterface)
+        public FightScreen(BattleEngine engine)
         {
-            _theme = theme;
             _engine = engine;
 
             _history.Add(_engine.TakeSnapshot());
@@ -113,14 +110,14 @@ namespace CockroachGame.TUI.Screens
         {
             if (_activeSelector is not null)
             {
-                _activeSelector.RegisterKeyActions(ui);
+                _activeSelector.RegisterKeyActions();
                 return;
             }
 
             if (!_engine.IsBattleOver)
             {
-                ui.RegisterKeyAction(new NextAttackAction());
-                ui.RegisterKeyAction(new SkipToEndAction());
+                UserInterface.Instance.RegisterKeyAction(new NextAttackAction());
+                UserInterface.Instance.RegisterKeyAction(new SkipToEndAction());
             }
         }
 
@@ -182,7 +179,7 @@ namespace CockroachGame.TUI.Screens
                 UserInterface.ClearStatus();
             }
 
-            ui.Pages.PopToRoot();
+            UserInterface.Instance.Pages.PopToRoot();
         }
 
         // ── Menu overlay ──────────────────────────────────────────────────────
@@ -241,10 +238,10 @@ namespace CockroachGame.TUI.Screens
         private void DrawChrome()
         {
             Console.SetCursorPosition(2, HeaderRow);
-            Console.Write($"{_theme.BoldFormat}⚔  ARMY A{_theme.ResetColor}");
+            Console.Write($"{UserInterface.Theme.BoldFormat}⚔  ARMY A{UserInterface.Theme.ResetColor}");
 
             Console.SetCursorPosition(RightPanelX, HeaderRow);
-            Console.Write($"{_theme.BoldFormat}BATTLE LOG{_theme.ResetColor}");
+            Console.Write($"{UserInterface.Theme.BoldFormat}BATTLE LOG{UserInterface.Theme.ResetColor}");
 
             Console.SetCursorPosition(0, TopSepRow);
             Console.Write(new string('─', HalfWidth));
@@ -252,7 +249,7 @@ namespace CockroachGame.TUI.Screens
             Console.Write(new string('─', Width - HalfWidth - 2));
 
             Console.SetCursorPosition(2, ArmySplitSep);
-            Console.Write($"{_theme.BoldFormat}⚔  ARMY B{_theme.ResetColor}");
+            Console.Write($"{UserInterface.Theme.BoldFormat}⚔  ARMY B{UserInterface.Theme.ResetColor}");
 
             Console.SetCursorPosition(0, ArmyBHeaderRow);
             Console.Write(new string('─', HalfWidth));
@@ -335,7 +332,7 @@ namespace CockroachGame.TUI.Screens
 
                 Console.SetCursorPosition(RightPanelX, y);
                 if (e.IsKill)
-                    Console.Write($"{red}{line}{_theme.ResetColor}");
+                    Console.Write($"{red}{line}{UserInterface.Theme.ResetColor}");
                 else
                     Console.Write(line);
             }
@@ -352,10 +349,10 @@ namespace CockroachGame.TUI.Screens
 
         private string FindForegroundColor(string name)
         {
-            for (int i = 0; i < _theme.ColorCount; i++)
+            for (int i = 0; i < UserInterface.Theme.ColorCount; i++)
             {
-                if (_theme.GetColorName(i).Equals(name, StringComparison.OrdinalIgnoreCase))
-                    return _theme.GetForegroundColor(i);
+                if (UserInterface.Theme.GetColorName(i).Equals(name, StringComparison.OrdinalIgnoreCase))
+                    return UserInterface.Theme.GetForegroundColor(i);
             }
             return string.Empty;
         }

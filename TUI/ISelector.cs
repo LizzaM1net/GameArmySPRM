@@ -8,6 +8,6 @@ namespace CockroachGame.TUI
         UIAction this[int index] { get; }
         int DefaultPosition { get; set; }
         bool ProcessAction(UIAction action);
-        void RegisterKeyActions(UserInterface ui);
+        void RegisterKeyActions();
     }
 }

@@ -94,11 +94,11 @@ namespace CockroachGame.TUI.Items
             UserInterface.ResetCursor();
         }
 
-        public void RegisterKeyActions(UserInterface ui)
+        public void RegisterKeyActions()
         {
-            ui.RegisterKeyAction(new NavigateUpAction());
-            ui.RegisterKeyAction(new NavigateDownAction());
-            ui.RegisterKeyAction(new ConfirmAction());
+            UserInterface.Instance.RegisterKeyAction(new NavigateUpAction());
+            UserInterface.Instance.RegisterKeyAction(new NavigateDownAction());
+            UserInterface.Instance.RegisterKeyAction(new ConfirmAction());
         }
 
         // ── Availability helpers ──────────────────────────────────────────────

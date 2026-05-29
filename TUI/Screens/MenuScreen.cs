@@ -21,8 +21,7 @@ namespace CockroachGame.TUI.Screens
         public NamedSelector Selector { get; }
         public NamedSelector LoadSelector { get; }
 
-        public MenuScreen(UserInterface userInterface)
-            : base(userInterface)
+        public MenuScreen()
         {
             _title = new(Header);
             _title.SetPosition((Width - _title.Width) / 2, 3);
@@ -67,10 +66,10 @@ namespace CockroachGame.TUI.Screens
 
         public override void RegisterKeyActions()
         {
-            _activeSelector?.RegisterKeyActions(ui);
+            _activeSelector?.RegisterKeyActions();
 
             if (_loadListVisible)
-                ui.RegisterKeyAction(new BackspaceAction());
+                UserInterface.Instance.RegisterKeyAction(new BackspaceAction());
         }
 
         public override bool ProcessAction(UIAction action)
@@ -81,7 +80,7 @@ namespace CockroachGame.TUI.Screens
             switch (action)
             {
                 case NewGameAction:
-                    ui.Pages.Push(new NewGameScreen(ui));
+                    UserInterface.Instance.Pages.Push(new NewGameScreen());
                     return true;
 
                 case LoadGameAction:
@@ -90,7 +89,7 @@ namespace CockroachGame.TUI.Screens
 
                 case LoadSaveAction loadSave:
                     BattleEngine engine = GameStateSerializer.Load(loadSave.Path);
-                    ui.Pages.Push(new FightScreen(ui, engine, ui.Theme));
+                    UserInterface.Instance.Pages.Push(new FightScreen(engine));
                     return true;
 
                 case BackspaceAction when _loadListVisible:

@@ -32,8 +32,7 @@ namespace CockroachGame.TUI.Screens
         private int TopY => 5;
         private bool BothArmiesReady => ArmyA is not null && ArmyB is not null;
 
-        public NewGameScreen(UserInterface userInterface)
-            : base(userInterface)
+        public NewGameScreen()
         {
             _title = new TextView(new[] { "── Create armies ──" });
             _title.SetPosition((Width - _title.Width) / 2, 1);
@@ -99,7 +98,7 @@ namespace CockroachGame.TUI.Screens
 
         public override void RegisterKeyActions()
         {
-            _activeSelector?.RegisterKeyActions(ui);
+            _activeSelector?.RegisterKeyActions();
         }
 
         public override bool ProcessAction(UIAction action)
@@ -343,7 +342,7 @@ namespace CockroachGame.TUI.Screens
         private void StartFight()
         {
             BattleEngine engine = new(ArmyA!, ArmyB!);
-            ui.Pages.Replace(new FightScreen(ui, engine, ui.Theme));
+            UserInterface.Instance.Pages.Replace(new FightScreen(engine));
         }
     }
 }
