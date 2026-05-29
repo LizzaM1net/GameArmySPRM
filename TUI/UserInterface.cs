@@ -7,6 +7,7 @@ namespace CockroachGame.TUI
         private ISelector? _activeSelector;
         private readonly IColorTheme _colorTheme;
         private Screen? _currentScreen;
+        private readonly List<IKeyAction> _keyActions = new();
 
         public Screen? CurrentScreen
         {
@@ -21,7 +22,6 @@ namespace CockroachGame.TUI
 
         public MenuScreen? Menu { get; private set; }
         public NewGameScreen? NewGame { get; private set; }
-        public FightScreen? Fight { get; private set; }
 
         public UserInterface(IColorTheme colorTheme)
         {
@@ -34,53 +34,61 @@ namespace CockroachGame.TUI
 
         public UIAction Update()
         {
-            int selectedIndex = _activeSelector?.DefaultPosition ?? 0;
-
-            while (true)
+            try
             {
-                _activeSelector?.Draw(selectedIndex);
-                Thread.Sleep(10);
+                int selectedIndex = _activeSelector?.DefaultPosition ?? 0;
 
-                ConsoleKey key = Console.ReadKey(true).Key;
-                switch (key)
+                while (true)
                 {
-                    case ConsoleKey.UpArrow:
-                        if (_activeSelector is not null && selectedIndex > 0)
-                            _activeSelector.Draw(--selectedIndex);
-                        else
-                            Console.Write("\a");
-                        break;
+                    _activeSelector?.Draw(selectedIndex);
+                    Thread.Sleep(10);
 
-                    case ConsoleKey.DownArrow:
-                        if (_activeSelector is not null && selectedIndex < _activeSelector.Length - 1)
-                            _activeSelector.Draw(++selectedIndex);
-                        else
-                            Console.Write("\a");
-                        break;
+                    ConsoleKey key = Console.ReadKey(true).Key;
 
-                    case ConsoleKey.Enter:
-                        if (CurrentScreen is FightScreen && _activeSelector is null)
-                            return new SkipToEndAction();
-
-                        if (_activeSelector is not null)
-                        {
-                            _activeSelector.Draw(-1);
-                            UIAction action = _activeSelector[selectedIndex];
-                            _activeSelector = null;
+                    foreach (IKeyAction action in _keyActions)
+                    {
+                        if (action.Key == key)
                             return action;
-                        }
-                        break;
+                    }
 
-                    case ConsoleKey.Spacebar:
-                        if (CurrentScreen is FightScreen)
-                            return new NextAttackAction();
+                    switch (key)
+                    {
+                        case ConsoleKey.UpArrow:
+                            if (_activeSelector is not null && selectedIndex > 0)
+                                _activeSelector.Draw(--selectedIndex);
+                            else
+                                Console.Write("\a");
+                            break;
 
-                        break;
+                        case ConsoleKey.DownArrow:
+                            if (_activeSelector is not null && selectedIndex < _activeSelector.Length - 1)
+                                _activeSelector.Draw(++selectedIndex);
+                            else
+                                Console.Write("\a");
+                            break;
 
-                    case ConsoleKey.Escape:
-                        return new EscapeAction();
+                        case ConsoleKey.Enter:
+                            if (_activeSelector is not null)
+                            {
+                                _activeSelector.Draw(-1);
+                                UIAction action = _activeSelector[selectedIndex];
+                                _activeSelector = null;
+                                return action;
+                            }
+                            break;
+
+                    }
                 }
             }
+            finally
+            {
+                _keyActions.Clear();
+            }
+        }
+
+        public void RegisterKeyAction(IKeyAction action)
+        {
+            _keyActions.Add(action);
         }
 
         public void ShowMenuScreen()
@@ -97,8 +105,7 @@ namespace CockroachGame.TUI
 
         public void ShowFightScreen(StepByStepBattleEngine engine)
         {
-            Fight = new FightScreen(this, engine, _colorTheme);
-            CurrentScreen = Fight;
+            CurrentScreen = new FightScreen(this, engine, _colorTheme);
         }
 
         public void Select(ISelector selector) => _activeSelector = selector;

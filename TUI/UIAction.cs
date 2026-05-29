@@ -1,6 +1,11 @@
 ﻿namespace CockroachGame.TUI
 {
-    public abstract class UIAction { }
+    internal interface UIAction { }
+
+    internal interface IKeyAction : UIAction
+    {
+        ConsoleKey Key { get; }
+    }
 
     internal abstract class NamedAction : UIAction
     {
@@ -22,7 +27,10 @@
         public override string Name => "Exit";
     }
 
-    internal sealed class EscapeAction : UIAction { }
+    internal sealed class EscapeAction : IKeyAction
+    {
+        public ConsoleKey Key => ConsoleKey.Escape;
+    }
 
     internal sealed class ColorAction : UIAction
     {
@@ -74,9 +82,15 @@
         public ArmyBuildAction(IArmyBuilder builder) => Builder = builder;
     }
 
-    internal sealed class NextAttackAction : UIAction { }
+    internal sealed class NextAttackAction : UIAction, IKeyAction
+    {
+        public ConsoleKey Key => ConsoleKey.Spacebar;
+    }
 
-    internal sealed class SkipToEndAction : UIAction { }
+    internal sealed class SkipToEndAction : UIAction, IKeyAction
+    {
+        public ConsoleKey Key => ConsoleKey.Enter;
+    }
 
     internal sealed class NewUnitAction : NamedAction
     {

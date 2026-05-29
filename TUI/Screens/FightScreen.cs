@@ -43,6 +43,8 @@ namespace CockroachGame.TUI.Screens
 
             BattleEngine.EventStream.Add(this);
             _subscribed = true;
+
+            RegisterKeyActions();
         }
 
         public override void Draw()
@@ -69,45 +71,63 @@ namespace CockroachGame.TUI.Screens
 
         public override bool ProcessAction(UIAction action)
         {
-            switch (action)
+            try
             {
-                case EscapeAction when MenuSelector is null:
-                    OpenMenu();
-                    ui.Select(MenuSelector!);
-                    return true;
+                switch (action)
+                {
+                    case EscapeAction when MenuSelector is null:
+                        OpenMenu();
+                        ui.Select(MenuSelector!);
+                        return true;
 
-                case EscapeAction:
-                    HideMenu();
-                    return true;
+                    case EscapeAction:
+                        HideMenu();
+                        return true;
 
-                case NextAttackAction:
-                    if (HandleSpace())
-                    {
+                    case NextAttackAction:
+                        if (HandleSpace())
+                        {
+                            EndFight();
+                            return true;
+                        }
+                        return true;
+
+                    case SkipToEndAction:
+                        HandleSkipToEnd();
                         EndFight();
-                    }
-                    return true;
+                        return true;
 
-                case SkipToEndAction:
-                    HandleSkipToEnd();
-                    EndFight();
-                    return true;
+                    case SaveGameAction:
+                        _ = GameStateSerializer.Save(BattleEngine);
+                        HideMenu();
+                        return true;
 
-                case SaveGameAction:
-                    _ = GameStateSerializer.Save(BattleEngine);
-                    HideMenu();
-                    return true;
+                    case DoneAction:
+                        HideMenu();
+                        return true;
 
-                case DoneAction:
-                    HideMenu();
-                    return true;
-
-                case ExitAction:
-                    ui.ShowMenuScreen();
-                    ui.Select(ui.Menu!.Selector);
-                    return true;
+                    case ExitAction:
+                        ui.ShowMenuScreen();
+                        ui.Select(ui.Menu!.Selector);
+                        return true;
+                }
+            }
+            finally
+            {
+                if (ui.CurrentScreen == this)
+                    RegisterKeyActions();
             }
 
             return false;
+        }
+
+        private void RegisterKeyActions()
+        {
+            if (MenuSelector is not null)
+                return;
+
+            ui.RegisterKeyAction(new NextAttackAction());
+            ui.RegisterKeyAction(new SkipToEndAction());
         }
 
         public void OnEvent(BattleEvent battleEvent)

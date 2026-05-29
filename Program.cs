@@ -14,6 +14,7 @@ namespace CockroachGame
 
             while (true)
             {
+                ui.RegisterKeyAction(new EscapeAction());
                 UIAction action = ui.Update();
 
                 if (ui.CurrentScreen?.ProcessAction(action) == true)
