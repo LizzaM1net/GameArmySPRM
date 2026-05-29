@@ -8,7 +8,7 @@ namespace CockroachGame
         private const string SaveFolderName = "CockroachSaves";
         private const string SaveFilePattern = "save*.txt";
 
-        public static string Save(StepByStepBattleEngine engine)
+        public static string Save(BattleEngine engine)
         {
             string path = GetSavePath();
 
@@ -20,7 +20,7 @@ namespace CockroachGame
             return path;
         }
 
-        public static StepByStepBattleEngine Load(string path)
+        public static BattleEngine Load(string path)
         {
             using StreamReader reader = new(path);
 
@@ -28,13 +28,7 @@ namespace CockroachGame
             List<IUnit> armyA = LoadArmy(reader);
             List<IUnit> armyB = LoadArmy(reader);
 
-            StepByStepBattleEngine engine = new(armyA, armyB, 0)
-            {
-                TurnNumber = turnNumber
-            };
-            engine.RebuildTurnQueue();
-
-            return engine;
+            return new BattleEngine(armyA, armyB, turnNumber);
         }
 
         public static NamedAction[] GetLoadActions()

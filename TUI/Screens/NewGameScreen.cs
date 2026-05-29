@@ -334,7 +334,7 @@ namespace CockroachGame.TUI.Screens
 
         private void StartFight()
         {
-            StepByStepBattleEngine engine = new(ArmyA!, ArmyB!);
+            BattleEngine engine = new(ArmyA!, ArmyB!);
             ui.ShowFightScreen(engine);
         }
     }

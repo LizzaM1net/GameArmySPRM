@@ -1,4 +1,4 @@
-﻿namespace CockroachGame.TUI
+namespace CockroachGame.TUI
 {
     internal interface UIAction { }
 
@@ -7,9 +7,13 @@
         ConsoleKey Key { get; }
     }
 
+    internal interface IUndoable : UIAction { }
+    internal interface IRedoable : UIAction { }
+
     internal abstract class NamedAction : UIAction
     {
         public abstract string Name { get; }
+        public virtual bool IsAvailable => true;
     }
 
     internal sealed class NewGameAction : NamedAction
@@ -32,14 +36,15 @@
         public ConsoleKey Key => ConsoleKey.Escape;
     }
 
+    internal sealed class BackspaceAction : IKeyAction
+    {
+        public ConsoleKey Key => ConsoleKey.Backspace;
+    }
+
     internal sealed class ColorAction : UIAction
     {
         public int Color { get; }
-
-        public ColorAction(int color)
-        {
-            Color = color;
-        }
+        public ColorAction(int color) => Color = color;
     }
 
     internal sealed class ResumeAction : NamedAction
@@ -49,7 +54,18 @@
 
     internal sealed class UndoAction : NamedAction
     {
+        private readonly bool _available;
         public override string Name => "Undo";
+        public override bool IsAvailable => _available;
+        public UndoAction(bool available = false) => _available = available;
+    }
+
+    internal sealed class RedoAction : NamedAction
+    {
+        private readonly bool _available;
+        public override string Name => "Redo";
+        public override bool IsAvailable => _available;
+        public RedoAction(bool available = false) => _available = available;
     }
 
     internal sealed class SaveGameAction : NamedAction
@@ -78,13 +94,7 @@
     {
         public IArmyBuilder Builder { get; }
         public override string Name => Builder.DisplayName;
-
         public ArmyBuildAction(IArmyBuilder builder) => Builder = builder;
-    }
-
-    internal sealed class BackspaceAction : IKeyAction
-    {
-        public ConsoleKey Key => ConsoleKey.Backspace;
     }
 
     internal sealed class NavigateUpAction : IKeyAction
@@ -102,12 +112,12 @@
         public ConsoleKey Key => ConsoleKey.Enter;
     }
 
-    internal sealed class NextAttackAction : UIAction, IKeyAction
+    internal sealed class NextAttackAction : IKeyAction, IUndoable, IRedoable
     {
         public ConsoleKey Key => ConsoleKey.Spacebar;
     }
 
-    internal sealed class SkipToEndAction : UIAction, IKeyAction
+    internal sealed class SkipToEndAction : IKeyAction, IUndoable, IRedoable
     {
         public ConsoleKey Key => ConsoleKey.Enter;
     }

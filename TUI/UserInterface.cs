@@ -81,7 +81,7 @@ namespace CockroachGame.TUI
             CurrentScreen = NewGame;
         }
 
-        public void ShowFightScreen(StepByStepBattleEngine engine)
+        public void ShowFightScreen(BattleEngine engine)
         {
             CurrentScreen = new FightScreen(this, engine, _colorTheme);
         }

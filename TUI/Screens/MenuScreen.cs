@@ -88,7 +88,7 @@ namespace CockroachGame.TUI.Screens
                     return true;
 
                 case LoadSaveAction loadSave:
-                    StepByStepBattleEngine engine = GameStateSerializer.Load(loadSave.Path);
+                    BattleEngine engine = GameStateSerializer.Load(loadSave.Path);
                     ui.ShowFightScreen(engine);
                     return true;
 

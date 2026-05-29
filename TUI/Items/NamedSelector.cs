@@ -91,7 +91,12 @@ namespace CockroachGame.TUI.Items
             for (int i = 0; i < Model.Length; i++)
             {
                 Console.SetCursorPosition(X, Y + i);
-                Console.Write(i == current ? $"> {Model[i].Name}" : $"  {Model[i].Name}");
+                string prefix = i == current ? "> " : "  ";
+
+                if (!Model[i].IsAvailable)
+                    Console.Write($"\x1b[2m{prefix}{Model[i].Name}\x1b[22m");
+                else
+                    Console.Write($"{prefix}{Model[i].Name}");
             }
 
             UserInterface.ResetCursor();
