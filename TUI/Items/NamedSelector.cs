@@ -49,29 +49,21 @@ namespace CockroachGame.TUI.Items
                 case NavigateUpAction:
                 {
                     int target = FindPrevAvailable(_selectedIndex);
-                    if (target >= 0)
-                        Draw(_selectedIndex = target);
-                    else
-                        Console.Write("\a");
+                    if (target < 0) return false;
+                    Draw(_selectedIndex = target);
                     return true;
                 }
 
                 case NavigateDownAction:
                 {
                     int target = FindNextAvailable(_selectedIndex);
-                    if (target >= 0)
-                        Draw(_selectedIndex = target);
-                    else
-                        Console.Write("\a");
+                    if (target < 0) return false;
+                    Draw(_selectedIndex = target);
                     return true;
                 }
 
                 case ConfirmAction when Length > 0:
-                    if (!IsItemAvailable(_selectedIndex))
-                    {
-                        Console.Write("\a");
-                        return true;
-                    }
+                    if (!IsItemAvailable(_selectedIndex)) return false;
                     UIAction selected = _model[_selectedIndex];
                     Draw(-1);
                     _onConfirm?.Invoke(selected);

@@ -21,6 +21,8 @@ namespace CockroachGame
 
                 if (action is ExitAction or EscapeAction)
                     return;
+
+                UserInterface.Bell();
             }
         }
     }

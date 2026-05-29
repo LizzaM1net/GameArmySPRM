@@ -71,6 +71,8 @@ namespace CockroachGame.TUI
             ResetCursor();
         }
 
+        public static void Bell() => Console.Write("\a");
+
         public static void ClearStatus()
         {
             Console.SetCursorPosition(0, Console.WindowHeight - 1);
